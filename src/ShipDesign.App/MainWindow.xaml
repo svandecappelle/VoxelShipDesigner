@@ -1,4 +1,4 @@
-<Window x:Class="ShipDesign.App.MainWindow"
+﻿<Window x:Class="ShipDesign.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -69,6 +69,20 @@
                                        Foreground="{StaticResource LineCyanBrush}" />
                         </StackPanel>
                     </Border>
+
+                    <!-- Design files sit in the topbar rather than beside EXPORTER .GLB in the
+                         viewport, because they are not the same kind of thing. These open and save
+                         the settings; that one writes geometry for Unity and cannot be reopened
+                         here. Keeping them apart is what stops "export" from meaning two things. -->
+                    <Button Content="OUVRIR" Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding OpenDesignCommand}" FontSize="10.5" Padding="12,7"
+                            Margin="0,0,8,0"
+                            ToolTip="Ouvre un design enregistré (.ship.json) et remplace les réglages actuels" />
+
+                    <Button Content="ENREGISTRER" Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding SaveDesignCommand}" FontSize="10.5" Padding="12,7"
+                            Margin="0,0,14,0"
+                            ToolTip="Enregistre les réglages dans un fichier .ship.json, lisible et modifiable à la main" />
 
                     <Border Background="{StaticResource AccentAmberDimBrush}"
                             BorderBrush="{StaticResource AccentAmberBrush}" BorderThickness="1" CornerRadius="2"

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using ShipDesign.App.Rendering;
 using ShipDesign.Core.Procedural;
+using ShipDesign.Core.Serialization;
 
 namespace ShipDesign.App.ViewModels;
 
@@ -214,6 +215,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand SetEngineGlowColorCommand { get; }
     public ICommand SetCockpitTintColorCommand { get; }
     public ICommand ExportCommand { get; }
+    public ICommand SaveDesignCommand { get; }
+    public ICommand OpenDesignCommand { get; }
 
     public MainViewModel()
     {
@@ -229,6 +232,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         SetEngineGlowColorCommand = new RelayCommand(c => EngineGlowColor = (Color)c!);
         SetCockpitTintColorCommand = new RelayCommand(c => CockpitTintColor = (Color)c!);
         ExportCommand = new RelayCommand(_ => Export(), _ => _currentModel is not null);
+
+        // Always available, unlike the .glb export: a design is the parameters, which exist from
+        // the first frame, whereas the export needs a built mesh to write.
+        SaveDesignCommand = new RelayCommand(_ => SaveDesign());
+        OpenDesignCommand = new RelayCommand(_ => OpenDesign());
 
         _rebuildDebounce.Tick += (_, _) => { _rebuildDebounce.Stop(); RebuildNow(); };
 
@@ -571,6 +579,88 @@ public sealed class MainViewModel : INotifyPropertyChanged
             ProceduralShipBuilder.MassClass(p),
             ProceduralShipBuilder.CountTriangles(model),
             anchors);
+    }
+
+    /// <summary>
+    /// Writes the parameters to a design file.
+    ///
+    /// Note what is not saved: the mesh. Everything downstream is deterministic from the parameters
+    /// and the seed, so a couple of kilobytes of JSON rebuild the ship exactly -- and unlike a saved
+    /// mesh, they can be read, diffed and edited afterwards. The .glb export beside it answers the
+    /// other question: what Unity needs, which is the geometry and none of the knobs.
+    /// </summary>
+    private void SaveDesign()
+    {
+        var dialog = new SaveFileDialog
+        {
+            FileName = Designation.ToLowerInvariant() + ShipDesignFile.Extension,
+            Filter = ShipDesignFile.DialogFilter,
+            DefaultExt = ShipDesignFile.Extension,
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            ShipDesignFile.Save(_parameters, dialog.FileName, Designation);
+            StatusText = $"Design enregistré dans {dialog.FileName}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Échec de l'enregistrement : {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Reads a design file over the current ship.
+    ///
+    /// Follows the silhouette path exactly -- mutate the live parameters, tell the whole panel to
+    /// re-read, rebuild -- because a file moves nearly every parameter at once and raising forty
+    /// individual notifications would be both slower and easy to leave one out of.
+    /// </summary>
+    private void OpenDesign()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = ShipDesignFile.DialogFilter,
+            CheckFileExists = true,
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        ShipDesignFile.LoadResult loaded;
+        try
+        {
+            loaded = ShipDesignFile.Load(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Impossible d'ouvrir ce fichier : {ex.Message}";
+            return;
+        }
+
+        // Copied field by field into the instance the whole UI is already bound to. Replacing
+        // _parameters with the loaded object would leave every existing binding pointing at the
+        // old one, and the panel would show the previous ship while the viewport showed the new.
+        foreach (var property in typeof(ShipParameters).GetProperties())
+            if (property.CanWrite)
+                property.SetValue(_parameters, property.GetValue(loaded.Parameters));
+
+        // Not bound to a parameter: the seed box holds text the user may be part-way through
+        // editing, so it has its own state and has to be told separately.
+        SeedText = _parameters.Seed.ToString();
+
+        OnPropertyChanged(string.Empty);
+
+        var name = System.IO.Path.GetFileName(dialog.FileName);
+        StatusText = loaded.Warnings.Count == 0
+            ? $"Design « {loaded.Document.Designation ?? name} » chargé."
+            : $"Design « {loaded.Document.Designation ?? name} » chargé avec " +
+              $"{loaded.Warnings.Count} réserve(s) : {string.Join(" ", loaded.Warnings)}";
+
+        Rebuild();
     }
 
     private void Export()

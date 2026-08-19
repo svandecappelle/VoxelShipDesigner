@@ -20,6 +20,7 @@ ces valeurs et par une graine.
 - [Rendu physique](#rendu-physique)
 - [Planche de présentation](#planche-de-présentation)
 - [Détail : les canons en bout d'aile](#détail--les-canons-en-bout-daile)
+- [Enregistrer et rouvrir un design](#enregistrer-et-rouvrir-un-design)
 - [Exporter vers Unity](#exporter-vers-unity)
 - [Utiliser le générateur sans l'interface](#utiliser-le-générateur-sans-linterface)
 - [Architecture](#architecture)
@@ -179,6 +180,48 @@ les bouts : sans cela, un gros calibre sur une petite coque ne donne pas des can
 un bloc unique.
 
 ![Canons](docs/images/06-cannons.png)
+
+## Enregistrer et rouvrir un design
+
+**ENREGISTRER** et **OUVRIR**, dans la barre du haut, écrivent et relisent un fichier `.ship.json`.
+
+Ce qui est enregistré, ce sont les **réglages**, pas le maillage : une paire de kilo-octets au lieu
+des mégaoctets de géométrie qu'ils produisent. Tout ce qui suit étant déterministe à partir des
+paramètres et de la graine, le fichier qui reconstruit le vaisseau à l'identique est aussi celui
+qu'on peut lire, comparer et modifier à la main.
+
+```json
+{
+  "Format": "shipdesign.design",
+  "Version": 1,
+  "Designation": "FTR-3291",
+  "Parameters": {
+    "HullShape": "Dart",
+    "Length": 14,
+    "Beam": 3.2,
+    "HullColor": "#D2D9DE",
+    "AccentColor": "#2F66AD"
+  }
+}
+```
+
+Les énumérations sont écrites **par leur nom** et les couleurs en hexadécimal, pour deux raisons
+concrètes : insérer plus tard une forme de coque au milieu de la liste ne doit pas transformer
+silencieusement tous les darts enregistrés en wedges, et une livrée doit se relire d'un coup d'œil.
+
+Le lecteur est délibérément tolérant, parce qu'un fichier peut avoir été écrit par une autre version
+ou édité à la main :
+
+| Ce que contient le fichier | Ce qui se passe |
+|---|---|
+| Un réglage absent | Il garde sa valeur par défaut |
+| Un réglage inconnu | Il est ignoré |
+| Une valeur d'énumération inconnue | Retour au défaut, signalé dans la barre d'état |
+| Une valeur hors limites | Ramenée dans la plage, signalée |
+| Un JSON qui n'est pas un design | Refusé, avec la raison |
+
+C'est autre chose que l'export `.glb` : celui-ci écrit la géométrie pour Unity et ne se rouvre pas
+ici. Le design se rouvre et se modifie ; le `.glb` se consomme.
 
 ## Exporter vers Unity
 
