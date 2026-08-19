@@ -1,4 +1,4 @@
-namespace ShipDesign.Core.Procedural;
+﻿namespace ShipDesign.Core.Procedural;
 
 /// <summary>
 /// The overall planform of a hull -- where along its length it is widest, and how it closes at
@@ -34,6 +34,16 @@ public enum HullShape
 
     /// <summary>A hull split into two prongs at the bow that merge into a common after-body.</summary>
     Fork,
+
+    /// <summary>
+    /// A cube: square in plan, square in section, flat on all six faces.
+    ///
+    /// Appended rather than slotted next to <see cref="Slab"/> on purpose. Designs are saved with
+    /// enum names now, so reordering would not corrupt a file, but the value is also the index into
+    /// the icon and label tables, and inserting in the middle is the kind of change that goes wrong
+    /// quietly.
+    /// </summary>
+    Cube,
 }
 
 /// <summary>Width profiles for <see cref="HullShape"/>.</summary>
@@ -65,6 +75,11 @@ public static class HullShapeProfile
             HullShape.Spindle => MathF.Pow(MathF.Sin(u * MathF.PI), 0.95f),
 
             // Blunt and near-parallel: only the extreme ends pull in at all.
+            // No profile at all: every slice is the full width, which is what makes the six faces
+            // flat. The chamfers a slab carries at bow and stern are exactly what a cube must not
+            // have.
+            HullShape.Cube => 1f,
+
             HullShape.Slab => u < 0.1f
                 ? 0.55f + 0.45f * (u / 0.1f)
                 : u > 0.93f
@@ -105,6 +120,14 @@ public static class HullShapeProfile
         // measured at 171 voxels across against 138 along. It also contradicted what the app already
         // tells the user, that on a saucer or a ring the length sets the width too.
         HullShape.Saucer or HullShape.Ring => Math.Max(4, (int)MathF.Round(lengthVoxels * 0.5f)),
+
+        // Same reasoning as a disc, for the same reason: a cube's edge *is* its length. Deriving
+        // the width from the beam instead would need the beam and depth sliders set to two precise
+        // values that depend on the hull class, and every one of the three would have to be moved
+        // together to resize it -- which is not a cube with a size, it is a box that happens to be
+        // square at one setting.
+        HullShape.Cube => Math.Max(4, (int)MathF.Round(lengthVoxels * 0.5f)),
+
         HullShape.Fork => Math.Max(maxHalfWidth, (int)MathF.Round(lengthVoxels * 0.2f)),
         _ => maxHalfWidth,
     };
@@ -114,11 +137,26 @@ public static class HullShapeProfile
     /// are meaningless on something round.</summary>
     public static bool IsDisc(HullShape shape) => shape is HullShape.Saucer or HullShape.Ring;
 
+    /// <summary>
+    /// Whether this planform is defined by being exact, so the envelope's random walk, its long
+    /// waves and its per-slice jitter must not touch it.
+    ///
+    /// The same argument as the circle: variation that reads as design on an elongated hull reads as
+    /// a defect on a shape whose whole identity is its regularity. A cube with a wandering edge is
+    /// not a rough cube, it is not a cube. Only the *silhouette* is frozen -- the surface passes
+    /// still panel and encrust it, which is what keeps it from looking like a solid of revolution.
+    /// </summary>
+    public static bool IsRigid(HullShape shape) => shape is HullShape.Cube;
+
     /// <summary>Maximum half-height in voxels. Discs are flattened: their width now comes from the
     /// length, so keeping the full height would make a sphere rather than a saucer.</summary>
-    public static int EffectiveHalfHeight(HullShape shape, int maxHalfHeight) => shape switch
+    public static int EffectiveHalfHeight(HullShape shape, int maxHalfHeight, int lengthVoxels) => shape switch
     {
         HullShape.Saucer or HullShape.Ring => Math.Max(2, (int)MathF.Round(maxHalfHeight * 0.8f)),
+
+        // The third edge, from the same source as the other two.
+        HullShape.Cube => Math.Max(2, (int)MathF.Round(lengthVoxels * 0.5f)),
+
         _ => maxHalfHeight,
     };
 
@@ -187,6 +225,8 @@ public static class HullShapeProfile
             HullShape.Spindle => MathF.Pow(MathF.Sin(u * MathF.PI), 0.5f),
 
             // A tall slab-sided box.
+            HullShape.Cube => 1f,
+
             HullShape.Slab => WidthAt(HullShape.Slab, u, taper),
 
             // The bow flare is mostly lateral; the superstructure end carries the height.

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Data;
@@ -42,6 +42,11 @@ public sealed class HullShapeIconConverter : IValueConverter
 
         // Two prongs at the bow merging into a common after-body.
         [HullShape.Fork] = "M 2,2 L 16,5 L 30,6 L 41,7 L 41,15 L 30,16 L 16,17 L 2,20 L 2,15 L 13,13 L 13,9 L 2,7 Z",
+
+        // A square, and square in the box rather than filling it. These outlines are plan views to
+        // the same scale, so drawing the cube the full 44 wide would say its beam matches a
+        // cruiser's when what it actually says is that all three of its edges are equal.
+        [HullShape.Cube] = "M 11,1 L 33,1 L 33,21 L 11,21 Z",
     };
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

@@ -1,4 +1,4 @@
-namespace ShipDesign.Core.Procedural;
+﻿namespace ShipDesign.Core.Procedural;
 
 /// <summary>
 /// Grows a ship as filled voxels in a VoxelGrid: a random-walk hull envelope (instead of a
@@ -97,10 +97,14 @@ public static class VoxelShipGrower
         // little.
         var halfHeight = HalfHeightFor(p, preset);
 
-        // Across the beam, though, a disc really does take its width from the length.
-        var planHalfWidth = HullShapeProfile.IsDisc(p.HullShape)
-            ? Math.Max(halfWidth, length / 2)
-            : halfWidth;
+        // Across the beam, though, a disc really does take its width from the length -- and so, in
+        // all three axes, does a cube.
+        var selfSized = HullShapeProfile.IsDisc(p.HullShape) || p.HullShape == HullShape.Cube;
+
+        var planHalfWidth = selfSized ? Math.Max(halfWidth, length / 2) : halfWidth;
+
+        if (p.HullShape == HullShape.Cube)
+            halfHeight = Math.Max(halfHeight, length / 2);
 
         // A composite ship stacks its hulls vertically, so it is the *height* of the box that grows
         // rather than its footprint -- and its forward hull only spans part of the length, so a
@@ -110,7 +114,7 @@ public static class VoxelShipGrower
             var fraction = Math.Clamp(p.PrimaryHullFraction, 0.2f, 0.8f);
             var primaryLength = Math.Max(12, (int)MathF.Round(length * fraction));
 
-            var primaryHalfWidth = HullShapeProfile.IsDisc(p.HullShape)
+            var primaryHalfWidth = selfSized
                 ? Math.Max(halfWidth, primaryLength / 2)
                 : halfWidth;
 
@@ -149,6 +153,18 @@ public static class VoxelShipGrower
         /// instead of toward the hull's own centre, and a dropped hull would come out sheared.
         /// </summary>
         public int CentreY { get; init; }
+
+        /// <summary>
+        /// Whether this hull's section is a plain rectangle rather than the chamfered octagon every
+        /// other hull takes.
+        ///
+        /// The chamfer is what stops a hull reading as an extruded box, so it is right nearly
+        /// everywhere -- and wrong on the one planform whose point is to be an extruded box.
+        /// Measured on a cube before this existed, the port and starboard faces met their own plane
+        /// over 43% of their area: the corners were cut away, and what came out was an octagonal
+        /// prism.
+        /// </summary>
+        public bool Rigid { get; init; }
 
         /// <summary>0..1, carried through from the parameters so <see cref="Section"/> can flatten
         /// the underside. Kept on the envelope rather than passed around because every caller of
@@ -239,8 +255,18 @@ public static class VoxelShipGrower
                 inner[target] = InnerHalfWidth[z];
             }
 
+            // Rigid and KeelFlatness describe the hull, not its position, so they have to travel with
+            // it. Dropped here, a cube placed as part of a composite ship would silently get the
+            // chamfered section back the moment it was moved.
             return new Envelope
             {
+                Rigid = Rigid,
+
+                // Carried for the same reason, and it was not before: a composite ship's hulls all
+                // go through here, so a flat keel set on one of them was being reset to zero the
+                // moment it was placed.
+                KeelFlatness = KeelFlatness,
+
                 HalfWidth = halfWidth,
                 Top = top,
                 Bottom = bottom,
@@ -563,7 +589,11 @@ public static class VoxelShipGrower
             if (hull.Shape == HullShape.Ring)
                 GrowWheelStructure(grid, p, hull, lengthVoxels);
 
-        if (!HullShapeProfile.IsDisc(primary.Shape))
+        // Terraces are stacked on the hull's roof, so they add height above the envelope: measured
+        // on a cube, four decks put 25 voxels on top of a 73-voxel body and turned it into a box
+        // wearing a hat. A rigid planform is excluded for the same reason a disc is -- fore-and-aft
+        // decks are an idiom for a hull that has a top, and a cube has six identical faces.
+        if (!HullShapeProfile.IsDisc(primary.Shape) && !HullShapeProfile.IsRigid(primary.Shape))
             AddDeckTerraces(grid, p, primary, lengthVoxels);
 
         // Whatever joins the hulls must go in before anything else reads the surface: without it
@@ -878,7 +908,7 @@ public static class VoxelShipGrower
         // outrigger scale is applied *after* that, so a saucer float is a small saucer rather
         // than a full-size one that happens to sit outboard.
         var maxHW = Math.Max(2, (int)MathF.Round(HullShapeProfile.EffectiveHalfWidth(shape, nominalHW, len) * scale));
-        var maxHH = Math.Max(1, (int)MathF.Round(HullShapeProfile.EffectiveHalfHeight(shape, nominalHH) * scale));
+        var maxHH = Math.Max(1, (int)MathF.Round(HullShapeProfile.EffectiveHalfHeight(shape, nominalHH, len) * scale));
         var keelFlatness = Math.Clamp(p.KeelFlatness, 0f, 1f);
 
         var w = new float[len];
@@ -912,6 +942,11 @@ public static class VoxelShipGrower
         // sequence is identical whatever the planform: consuming a different number of draws would
         // silently reshuffle every seeded feature downstream.
         var circular = HullShapeProfile.IsDisc(shape);
+
+        // A rigid planform takes the profile exactly, on all three axes. Same discipline as the
+        // circle below it: the waves and the noise are still *drawn* and then ignored, so the random
+        // sequence is identical whatever the shape and no seeded feature downstream is reshuffled.
+        var rigid = HullShapeProfile.IsRigid(shape);
         var widthWave = new ProfileWave(rng, 0.11f * preset.Jaggedness);
         var topWave = new ProfileWave(rng, 0.14f * preset.Jaggedness);
         var bottomWave = new ProfileWave(rng, 0.1f * preset.Jaggedness);
@@ -936,19 +971,32 @@ public static class VoxelShipGrower
             // Multiplying rather than adding keeps the waves subordinate to the planform: they
             // swell and pinch the hull the shape already describes instead of redefining it, and
             // they still fade out where the shape closes, so a tapering bow cannot sprout lumps.
-            var targetW = widthProfile * maxHW * (circular ? 1f : 1f + widthWave.At(u));
-            var targetTop = heightProfile * maxHH * dorsal * (1f + topWave.At(u));
-            var targetBottom = heightProfile * maxHH * (0.62f - keelFlatness * 0.38f) * (1f + bottomWave.At(u));
+            var targetW = widthProfile * maxHW * (circular || rigid ? 1f : 1f + widthWave.At(u));
+
+            // The dorsal rise and the shallower keel are what give an ordinary hull a top and a
+            // bottom. A cube has neither: its section is square, so both halves are the full
+            // half-height and the keel slider has nothing to flatten.
+            var targetTop = rigid
+                ? heightProfile * maxHH
+                : heightProfile * maxHH * dorsal * (1f + topWave.At(u));
+
+            var targetBottom = rigid
+                ? heightProfile * maxHH
+                : heightProfile * maxHH * (0.62f - keelFlatness * 0.38f) * (1f + bottomWave.At(u));
 
             // Upper clamps leave headroom above the nominal size so a wave crest can actually
             // bulge the hull instead of being flattened against the limit.
             // Drawn either way, applied only to a shape that is allowed to wander.
             var widthJitter = Noise(rng, noiseScale);
-            cw = circular
+            cw = circular || rigid
                 ? targetW
                 : Math.Clamp(cw + (targetW - cw) * 0.5f + widthJitter, 0f, maxHW * 1.45f);
-            ct = Math.Clamp(ct + (targetTop - ct) * 0.5f + Noise(rng, heightNoiseScale * 0.6f), 0f, maxHH * 1.6f);
-            cb = Math.Clamp(cb + (targetBottom - cb) * 0.5f + Noise(rng, heightNoiseScale * 0.45f), 0f, maxHH * 1.3f);
+
+            var topJitter = Noise(rng, heightNoiseScale * 0.6f);
+            var bottomJitter = Noise(rng, heightNoiseScale * 0.45f);
+
+            ct = rigid ? targetTop : Math.Clamp(ct + (targetTop - ct) * 0.5f + topJitter, 0f, maxHH * 1.6f);
+            cb = rigid ? targetBottom : Math.Clamp(cb + (targetBottom - cb) * 0.5f + bottomJitter, 0f, maxHH * 1.3f);
 
             w[z] = cw;
             top[z] = ct;
@@ -992,6 +1040,7 @@ public static class VoxelShipGrower
             Bottom = Quantize(bottom),
             InnerHalfWidth = inner,
             KeelFlatness = keelFlatness,
+            Rigid = rigid,
         };
     }
 
@@ -1138,6 +1187,10 @@ public static class VoxelShipGrower
         var shoulder = inner > 0
             ? MathF.Max(fromOuter, Shoulder(hw - offset + inner, hw))
             : fromOuter;
+
+        // No shoulder at all on a rigid hull: the deck runs out to the flank at full height, which
+        // is what turns the section from an octagon into the square a cube needs.
+        if (env.Rigid) shoulder = 0f;
 
         yTop = env.CentreY + (int)MathF.Round(env.Top[z] * (1f - shoulder * 0.62f));
 

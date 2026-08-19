@@ -519,9 +519,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 {
                     // Names the dimension actually responsible. "Reduce the length or the beam" was
                     // useless advice on a disc planform, whose width *is* its length.
-                    var disc = HullShapeProfile.IsDisc(snapshot.HullShape)
-                        ? " (sur une soucoupe ou un anneau, la longueur fixe aussi la largeur)"
-                        : "";
+                    // Nommer la dimension responsable. « Réduire la longueur ou le maître-bau »
+                    // n'aide pas sur une forme dont la longueur *est* la largeur, et le cube va plus
+                    // loin encore : elle y fixe les trois arêtes, donc le budget grimpe au cube.
+                    var disc = snapshot.HullShape == HullShape.Cube
+                        ? " (sur un cube, la longueur fixe les trois arêtes)"
+                        : HullShapeProfile.IsDisc(snapshot.HullShape)
+                            ? " (sur une soucoupe ou un anneau, la longueur fixe aussi la largeur)"
+                            : "";
 
                     StatusText = $"Gabarit trop grand : encombrement {box.Length} × {box.Width} × {box.Height} voxels " +
                                  $"= {box.Voxels / 1000:N0}k, maximum {MaxBoundingVoxels / 1000:N0}k. " +

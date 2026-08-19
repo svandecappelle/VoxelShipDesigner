@@ -1,4 +1,4 @@
-namespace ShipDesign.Core.Procedural;
+﻿namespace ShipDesign.Core.Procedural;
 
 /// <summary>
 /// A named starting point: the twenty-odd knobs that together make a recognisable kind of ship.
@@ -86,6 +86,139 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.PylonChord = 3.5f;
                 p.TurretCount = 2;
                 p.GreebleDensity = 0.55f;
+            }),
+
+        Of(StarTrek, "Cube borg",
+            "Un cube, exactement : six faces plates, encroûtées de superstructure, sans proue ni poupe",
+            p =>
+            {
+                // A Borg cube has no bow, no bridge, no wings and no engines you can point at. Every
+                // one of those is a switch turned off below, and what is left carrying the whole
+                // design is the shape and the surface density.
+                p.HullClass = HullClass.Freighter;
+                p.HullArrangement = HullArrangement.Parallel;
+                p.HullCount = 1;
+                p.HullShape = HullShape.Cube;
+
+                // The only dimension that matters: on a cube the length sets all three edges, the
+                // way it already sets a saucer's diameter. Eleven metres is about 73 voxels a side,
+                // which is dense enough to carry surface detail without being a solid block of a
+                // million cells.
+                p.Length = 11f;
+                p.Beam = 6f;
+                p.Depth = 4f;
+
+                p.Taper = 0f;
+                p.KeelFlatness = 0f;
+                p.Decks = 4;
+
+                p.WingStyle = WingStyle.None;
+                p.EngineCount = 0;
+                p.EngineStyle = EngineStyle.Standard;
+                p.CockpitStyle = CockpitStyle.None;
+                p.Superstructure = false;
+                p.DorsalSpine = false;
+                p.Nacelles = false;
+                p.Deflector = false;
+
+                // What a cube has instead of a silhouette. Turrets are scattered over the faces and
+                // read as the protruding blocks the surface is covered in, not as guns.
+                p.TurretCount = 18;
+                p.GreebleDensity = 1f;
+            }),
+
+        Of(StarTrek, "Oiseau de proie klingon",
+            "Tête de commandement portée en avant sur un col, ailes larges en flèche inversée",
+            p =>
+            {
+                p.HullClass = HullClass.Corvette;
+
+                // Composite, for the neck. The head is a separate forward hull rather than a bulge
+                // on the front of one body, which is the whole reason the profile reads as a bird
+                // and not as a fish.
+                p.HullArrangement = HullArrangement.Composite;
+                p.HullShape = HullShape.Hammerhead;
+                p.SecondaryHullShape = HullShape.Wedge;
+                p.PrimaryHullFraction = 0.32f;
+
+                // A shallow drop: the head sits just below the body, where a Klingon head sits.
+                // The Starfleet value of 1.6 would hang it off a strut like a saucer.
+                p.SecondaryHullDrop = 0.5f;
+                p.SecondaryHullLength = 0.9f;
+                p.Deflector = false;
+
+                p.Length = 16f;
+                p.Beam = 3.4f;
+                p.Depth = 1.8f;
+                p.Taper = 0.55f;
+                p.KeelFlatness = 0.6f;
+                p.Decks = 2;
+
+                // Forward sweep, which is the single setting that separates this from every other
+                // winged ship in the list. The wings reach ahead of their root rather than trailing
+                // behind it, and the span is deliberately wider than the ship is long.
+                p.WingStyle = WingStyle.Swept;
+                p.WingSpan = 17f;
+                p.WingSweepDegrees = -26f;
+                p.WingtipCannons = true;
+                p.CannonSize = 1.3f;
+
+                p.EngineCount = 2;
+                p.EngineStyle = EngineStyle.Standard;
+                p.CockpitStyle = CockpitStyle.None;
+                p.Superstructure = false;
+                p.DorsalSpine = false;
+                p.Nacelles = false;
+                p.TurretCount = 3;
+                p.GreebleDensity = 0.7f;
+            }),
+
+        Of(StarTrek, "Oiseau de proie romulien",
+            "Fuselage cylindrique, grandes ailes delta en arrière, nacelles warp sous les ailes",
+            p =>
+            {
+                p.HullClass = HullClass.Corvette;
+
+                // Deliberately the opposite of the Klingon on the three settings that read at a
+                // glance: one hull instead of a head on a neck, wings swept back instead of forward,
+                // and pods under them instead of guns on their tips. Two ships called the same thing
+                // that share a silhouette would be one entry with two names.
+                p.HullArrangement = HullArrangement.Parallel;
+                p.HullCount = 1;
+                p.HullShape = HullShape.Spindle;
+
+                p.Length = 15f;
+                p.Beam = 3f;
+                p.Depth = 2.2f;
+                p.Taper = 0.5f;
+                p.KeelFlatness = 0.15f;
+                p.Decks = 2;
+
+                p.WingStyle = WingStyle.Delta;
+                p.WingSpan = 13f;
+                p.WingSweepDegrees = 52f;
+                p.WingtipCannons = false;
+
+                p.EngineCount = 2;
+                p.EngineStyle = EngineStyle.Standard;
+                p.CockpitStyle = CockpitStyle.None;
+                p.Superstructure = true;
+                p.SuperstructureSize = 0.7f;
+                p.TowerPosition = 0.3f;
+                p.DorsalSpine = false;
+
+                p.Nacelles = true;
+                p.NacelleMount = NacelleMount.Widest;
+                p.NacelleStyle = NacelleStyle.Warp;
+                p.NacelleWidth = 0.85f;
+                p.NacelleLength = 1.2f;
+                p.NacelleSpacing = 1.6f;
+                p.NacelleRise = -1.2f;
+                p.NacelleSweep = 0.18f;
+                p.PylonChord = 1.6f;
+
+                p.TurretCount = 2;
+                p.GreebleDensity = 0.5f;
             }),
 
         Of(StarWars, "Destroyer impérial",

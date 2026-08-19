@@ -71,6 +71,21 @@ univers, un pli repliable par franchise.
 
 ![Silhouettes](docs/images/03-silhouettes.png)
 
+Le groupe Star Trek en compte quatre : le croiseur Starfleet, le **cube borg**, et les deux **oiseaux
+de proie**, klingon et romulien.
+
+![Silhouettes Star Trek](docs/images/08-star-trek.png)
+
+Les deux oiseaux de proie sont construits pour ne pas se ressembler, sur les trois réglages qui se
+lisent d'un coup d'œil : le klingon porte une tête sur un col et des ailes en **flèche inversée**
+(mesurées à −0,45 vers l'avant), le romulien une coque unique et des **ailes delta** en arrière
+(+0,35) avec des nacelles dessous.
+
+Le cube, lui, a demandé une forme de coque à part : `Cube` fixe ses trois arêtes depuis la longueur,
+comme une soucoupe tire son diamètre de la sienne, et gèle l'enveloppe — pas d'ondes, pas de bruit,
+pas de chanfrein de section. Les six faces mesurent 98 % à 100 % de couverture sur leur propre plan ;
+seul le toit est creusé, d'un ou deux voxels, par les passes de surface.
+
 | Univers | Silhouette | Ce qui la caractérise |
 |---|---|---|
 | Star Trek | Croiseur Starfleet | Soucoupe + coque d'ingénierie reliées par un col, nacelles warp sur pylônes en lame, déflecteur |

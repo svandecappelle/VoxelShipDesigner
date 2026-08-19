@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Data;
@@ -38,6 +38,7 @@ public sealed class EnumLabelConverter : IValueConverter
         [HullShape.Saucer] = "Soucoupe",
         [HullShape.Ring] = "Anneau",
         [HullShape.Fork] = "Fourche",
+        [HullShape.Cube] = "Cube",
 
         [HullArrangement.Parallel] = "Parallèles",
         [HullArrangement.Composite] = "Soucoupe + ingénierie",
