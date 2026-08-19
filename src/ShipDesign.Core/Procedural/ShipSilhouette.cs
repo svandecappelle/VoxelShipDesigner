@@ -128,61 +128,78 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
             }),
 
         Of(StarTrek, "Oiseau de proie klingon",
-            "Tête de commandement portée en avant sur un col, ailes larges en flèche inversée",
+            "Petite tête au bout d'un long col, corps large en arrière, ailes plongeantes en flèche inversée armées en bout",
             p =>
             {
                 p.HullClass = HullClass.Corvette;
 
                 // Composite, for the neck. The head is a separate forward hull rather than a bulge
                 // on the front of one body, which is the whole reason the profile reads as a bird
-                // and not as a fish.
+                // and not as a fish. Small, at the minimum fraction: on the reference the command
+                // pod is a fifth of the ship and the rest is boom and body.
                 p.HullArrangement = HullArrangement.Composite;
-                p.HullShape = HullShape.Hammerhead;
+                p.HullShape = HullShape.Spindle;
                 p.SecondaryHullShape = HullShape.Wedge;
-                p.PrimaryHullFraction = 0.32f;
+                p.PrimaryHullFraction = 0.2f;
 
-                // A shallow drop: the head sits just below the body, where a Klingon head sits.
-                // The Starfleet value of 1.6 would hang it off a strut like a saucer.
-                p.SecondaryHullDrop = 0.5f;
-                p.SecondaryHullLength = 0.9f;
+                // Under half the body's breadth, which is what turns the forward hull into a head
+                // and the overlap into a boom instead of leaving the ship one continuous tube.
+                p.PrimaryHullBreadth = 0.42f;
+
+                // A shallow drop: the head sits just below the body, where a Klingon head sits. The
+                // Starfleet value of 1.6 would hang it off a strut like a saucer.
+                p.SecondaryHullDrop = 0.45f;
+                p.SecondaryHullLength = 0.85f;
                 p.Deflector = false;
 
-                p.Length = 16f;
-                p.Beam = 3.4f;
-                p.Depth = 1.8f;
-                p.Taper = 0.55f;
-                p.KeelFlatness = 0.6f;
+                p.Length = 17f;
+                p.Beam = 3.6f;
+                p.Depth = 1.7f;
+                p.Taper = 0.75f;
+                p.KeelFlatness = 0.55f;
                 p.Decks = 2;
 
-                // Forward sweep, which is the single setting that separates this from every other
-                // winged ship in the list. The wings reach ahead of their root rather than trailing
-                // behind it, and the span is deliberately wider than the ship is long.
+                // The three settings that make the profile. Forward sweep reaches the tips ahead of
+                // their root; the droop carries them below the hull -- which is the attack posture
+                // and the one thing no amount of sweep could express; and the span is wider than the
+                // ship is long, because on the reference it plainly is.
                 p.WingStyle = WingStyle.Swept;
-                p.WingSpan = 17f;
-                p.WingSweepDegrees = -26f;
+                p.WingSpan = 19f;
+                p.WingSweepDegrees = -24f;
+                p.WingDihedralDegrees = -34f;
+
+                // Long forward-firing disruptors on the wingtips, which is where a bird of prey
+                // carries its guns and what stops the drooping wings reading as bare fins.
                 p.WingtipCannons = true;
-                p.CannonSize = 1.3f;
+                p.CannonSize = 1.6f;
 
                 p.EngineCount = 2;
                 p.EngineStyle = EngineStyle.Standard;
                 p.CockpitStyle = CockpitStyle.None;
-                p.Superstructure = false;
+
+                // The pair of domes over the after body, which the reference carries and which the
+                // tower parameters already provide.
+                p.Superstructure = true;
+                p.SuperstructureSize = 0.9f;
+                p.TowerPosition = 0.6f;
+                p.TowerDomes = true;
+
                 p.DorsalSpine = false;
                 p.Nacelles = false;
-                p.TurretCount = 3;
-                p.GreebleDensity = 0.7f;
+                p.TurretCount = 2;
+                p.GreebleDensity = 0.75f;
             }),
 
         Of(StarTrek, "Oiseau de proie romulien",
-            "Fuselage cylindrique, grandes ailes delta en arrière, nacelles warp sous les ailes",
+            "Fuselage cylindrique, grandes ailes delta plongeant vers l'arrière, nacelles warp sous les ailes",
             p =>
             {
                 p.HullClass = HullClass.Corvette;
 
-                // Deliberately the opposite of the Klingon on the three settings that read at a
-                // glance: one hull instead of a head on a neck, wings swept back instead of forward,
-                // and pods under them instead of guns on their tips. Two ships called the same thing
-                // that share a silhouette would be one entry with two names.
+                // Deliberately the opposite of the Klingon on the settings that read at a glance:
+                // one hull instead of a head on a boom, wings swept back instead of forward, a
+                // shallower droop, and pods under them instead of guns on their tips. Two ships
+                // called the same thing that shared a silhouette would be one entry with two names.
                 p.HullArrangement = HullArrangement.Parallel;
                 p.HullCount = 1;
                 p.HullShape = HullShape.Spindle;
@@ -197,6 +214,7 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.WingStyle = WingStyle.Delta;
                 p.WingSpan = 13f;
                 p.WingSweepDegrees = 52f;
+                p.WingDihedralDegrees = -18f;
                 p.WingtipCannons = false;
 
                 p.EngineCount = 2;

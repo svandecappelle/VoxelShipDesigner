@@ -76,10 +76,16 @@ de proie**, klingon et romulien.
 
 ![Silhouettes Star Trek](docs/images/08-star-trek.png)
 
-Les deux oiseaux de proie sont construits pour ne pas se ressembler, sur les trois réglages qui se
-lisent d'un coup d'œil : le klingon porte une tête sur un col et des ailes en **flèche inversée**
-(mesurées à −0,45 vers l'avant), le romulien une coque unique et des **ailes delta** en arrière
-(+0,35) avec des nacelles dessous.
+Les oiseaux de proie ont demandé deux réglages que le générateur n'avait pas. Le **dièdre** fait
+plonger les bouts d'aile : c'est la position d'attaque, et la flèche ne pouvait pas l'exprimer —
+elle déplace le bout vers l'arrière, pas vers le bas. La **largeur de la coque avant** rétrécit la
+tête d'un vaisseau composite, sans quoi la tête est aussi large que le corps et le col n'est pas un
+col.
+
+Les deux restent construits pour ne pas se ressembler : le klingon porte une petite tête sur un long
+col, des ailes en **flèche inversée** plongeant à −34°, et des disrupteurs en bout d'aile ; le
+romulien une coque unique, des **ailes delta** en arrière et un dièdre plus doux, avec des nacelles
+warp dessous.
 
 Le cube, lui, a demandé une forme de coque à part : `Cube` fixe ses trois arêtes depuis la longueur,
 comme une soucoupe tire son diamètre de la sienne, et gèle l'enveloppe — pas d'ondes, pas de bruit,

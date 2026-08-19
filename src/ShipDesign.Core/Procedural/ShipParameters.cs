@@ -1,4 +1,4 @@
-namespace ShipDesign.Core.Procedural;
+﻿namespace ShipDesign.Core.Procedural;
 
 /// <summary>All the knobs the procedural ship builder reads. Mutable, plain data — the UI
 /// layer owns one instance and rebuilds the ship whenever a field changes.</summary>
@@ -46,6 +46,18 @@ public sealed class ShipParameters
     /// short of the stern. At 1 the secondary fills its span as it always did.
     /// </summary>
     public float SecondaryHullLength { get; set; } = 1f;
+
+    /// <summary>
+    /// Cross-section of the forward hull on a composite ship, as a multiple of the beam and depth
+    /// the rest of the ship is sized from.
+    ///
+    /// The aft hull already had one of these, fixed at 0.82, which encodes the Starfleet
+    /// proportion: a broad saucer ahead of a slimmer engineering hull. Nothing could express the
+    /// reverse. A Klingon bird of prey is a small command pod on a thin boom in front of a wide
+    /// body, and at the same breadth as its body the pod is not a head, it is just where the hull
+    /// happens to stop.
+    /// </summary>
+    public float PrimaryHullBreadth { get; set; } = 1f;
 
     /// <summary>Number of parallel hulls: 1 is a conventional single hull, 2 a catamaran (two
     /// full-size hulls either side of the centreline), 3 a trimaran (a full-size centre hull with
@@ -109,6 +121,17 @@ public sealed class ShipParameters
     public WingStyle WingStyle { get; set; } = WingStyle.Swept;
     public float WingSpan { get; set; } = 6f;
     public float WingSweepDegrees { get; set; } = 30f;
+
+    /// <summary>
+    /// Angle the wings rise or fall as they go outboard: positive lifts the tips, negative droops
+    /// them.
+    ///
+    /// Wings were grown flat at the hull's mid-height, which made every winged ship in the catalogue
+    /// share one profile from ahead. Droop is not decoration -- it is the whole reason a Klingon bird
+    /// of prey reads as a bird with its wings down rather than as a swept-wing fighter, and the
+    /// sweep slider cannot express it because sweep moves the tip aft, not below.
+    /// </summary>
+    public float WingDihedralDegrees { get; set; }
 
     /// <summary>Gun barrels on the wingtips. On a cross planform that means four of them, which is
     /// most of what makes a snubfighter read as armed rather than as a shuttle.</summary>

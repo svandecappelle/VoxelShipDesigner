@@ -155,6 +155,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public WingStyle WingStyle { get => _parameters.WingStyle; set { _parameters.WingStyle = value; OnPropertyChanged(); Rebuild(); } }
     public float WingSpan { get => _parameters.WingSpan; set { _parameters.WingSpan = value; OnPropertyChanged(); Rebuild(); } }
     public float WingSweepDegrees { get => _parameters.WingSweepDegrees; set { _parameters.WingSweepDegrees = value; OnPropertyChanged(); Rebuild(); } }
+    public float WingDihedralDegrees { get => _parameters.WingDihedralDegrees; set { _parameters.WingDihedralDegrees = value; OnPropertyChanged(); Rebuild(); } }
     public bool WingtipCannons { get => _parameters.WingtipCannons; set { _parameters.WingtipCannons = value; OnPropertyChanged(); Rebuild(); } }
     public float CannonSize { get => _parameters.CannonSize; set { _parameters.CannonSize = value; OnPropertyChanged(); Rebuild(); } }
 
@@ -304,6 +305,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         p.WingSpan = Drift(p.WingSpan, 0.5f, 36f);
         p.WingSweepDegrees = Drift(p.WingSweepDegrees, -30f, 85f);
+        p.WingDihedralDegrees = Drift(p.WingDihedralDegrees, -60f, 60f);
         p.CannonSize = Drift(p.CannonSize, 0.2f, 4f);
 
         p.CockpitSize = Drift(p.CockpitSize, 0.15f, 4f);
@@ -393,6 +395,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _parameters.WingStyle = WingStyles[_random.Next(WingStyles.Count)];
         _parameters.WingSpan = 2f + (float)_random.NextDouble() * 10f;
         _parameters.WingSweepDegrees = _random.Next(61);
+
+        // Mostly level, occasionally drooping or gulled. Drawn uniformly, wings would be crooked
+        // more often than straight, and a random fleet where nothing sits flat reads as broken
+        // rather than as varied.
+        _parameters.WingDihedralDegrees = _random.NextDouble() < 0.6 ? 0f : _random.Next(-45, 31);
         _parameters.WingtipCannons = _random.NextDouble() < 0.35;
         _parameters.CannonSize = 0.5f + (float)_random.NextDouble() * 1.5f;
         _parameters.EngineCount = 1 + _random.Next(4);

@@ -36,6 +36,11 @@ public static class VoxelShipGrower
     /// runs to infinity at 90 degrees.</summary>
     public const float MaxWingSweepDegrees = 85f;
 
+    /// <summary>Bound on <see cref="ShipParameters.WingDihedralDegrees"/>. Well short of vertical:
+    /// past about sixty degrees a wing stops reading as a wing and becomes a fin, which is what the
+    /// twin-fin planform is already for.</summary>
+    public const float MaxWingDihedralDegrees = 60f;
+
     /// <summary>Most deck terraces a hull will step. High enough that the slider is never the
     /// binding constraint -- past this the steps are thinner than a voxel and stop being visible.</summary>
     public const int MaxDecks = 12;
@@ -356,7 +361,8 @@ public static class VoxelShipGrower
         var secondaryLen = Math.Max(12, (int)MathF.Round(
             (len - secondaryStart) * Math.Clamp(p.SecondaryHullLength, 0.25f, 1f)));
 
-        var primary = GrowEnvelope(rng, p, preset, p.HullShape, primaryLen, maxHalfWidth, maxHalfHeight);
+        var primary = GrowEnvelope(rng, p, preset, p.HullShape, primaryLen, maxHalfWidth, maxHalfHeight,
+            Math.Clamp(p.PrimaryHullBreadth, 0.3f, 1.5f));
         var secondary = GrowEnvelope(rng, p, preset, p.SecondaryHullShape, secondaryLen, maxHalfWidth, maxHalfHeight, 0.82f);
 
         // Measured off the forward hull's own depth so the neck stays proportional whatever the
@@ -705,6 +711,10 @@ public static class VoxelShipGrower
         var wingSweep = MathF.Tan(
             Math.Clamp(p.WingSweepDegrees, -MaxWingSweepDegrees, MaxWingSweepDegrees) * MathF.PI / 180f);
 
+        var wingDihedral = p.WingStyle is WingStyle.Cross or WingStyle.TwinFin
+            ? 0f
+            : MathF.Tan(Math.Clamp(p.WingDihedralDegrees, -MaxWingDihedralDegrees, MaxWingDihedralDegrees) * MathF.PI / 180f);
+
         // Including the planform's own root offset, which GrowWings applies. Leaving it out to keep
         // the marker from moving when the planform changes was the wrong instinct: the wing itself
         // moves, and on a long hull that 6-16% shifted the root far enough to matter.
@@ -768,7 +778,10 @@ public static class VoxelShipGrower
                 wingRootX + wingReach + clear,
                 env.CentreY + (int)MathF.Round(wingReach * 0.55f),
                 wingZ),
-            _ => new ShipAnchor(wingRootX + wingReach + clear, env.CentreY, wingZ),
+            _ => new ShipAnchor(
+                wingRootX + wingReach + clear,
+                env.CentreY + (int)MathF.Round(wingDihedral * wingReach),
+                wingZ),
         };
 
         // This hull's stern, pushed aft into the exhaust plume so the marker does not land inside
@@ -1589,6 +1602,13 @@ public static class VoxelShipGrower
         // sits a whole hull length off the root reads as a detached spar rather than as a wing.
         var sweep = MathF.Tan(Math.Clamp(p.WingSweepDegrees, -MaxWingSweepDegrees, MaxWingSweepDegrees) * MathF.PI / 180f);
 
+        // Rise per voxel of span. The cross planform is left out of it: its four arms already splay
+        // above and below the axis by construction, and adding a second vertical angle to that would
+        // tilt the whole X rather than droop anything. A vertical fin has no dihedral either.
+        var dihedral = p.WingStyle is WingStyle.Cross or WingStyle.TwinFin
+            ? 0f
+            : MathF.Tan(Math.Clamp(p.WingDihedralDegrees, -MaxWingDihedralDegrees, MaxWingDihedralDegrees) * MathF.PI / 180f);
+
         var (rootOffset, chordFraction, thicknessBase) = p.WingStyle switch
         {
             WingStyle.Delta => (0.06f, 0.34f, maxHH * 0.5f),
@@ -1619,6 +1639,11 @@ public static class VoxelShipGrower
             var shift = (int)MathF.Round(sweep * offset);
             var chord = Math.Max(1, (int)MathF.Round(rootChord * (1f - t * 0.62f)));
             var zc = centerZ + shift;
+
+            // The tip's height, dropped or lifted from the hull's mid-line. Rounded once here and
+            // reused for every slice of this station's chord, so a drooping wing is a clean ramp
+            // rather than a staircase that steps at a different z on each rib.
+            var drop = (int)MathF.Round(dihedral * offset);
 
             for (var dz = -chord; dz <= chord; dz++)
             {
@@ -1670,10 +1695,15 @@ public static class VoxelShipGrower
                     continue;
                 }
 
-                for (var y = -thickness; y <= thickness; y++)
-                    grid.SetMirrored(x, env.CentreY + y, z, VoxelMaterial.Hull);
+                // One extra voxel of thickness per step of drop, so a steeply drooping wing stays
+                // a continuous surface: without it the rounding leaves a gap between one station's
+                // slab and the next, and the fragment sweep deletes everything outboard of it.
+                var knit = Math.Abs(drop - (int)MathF.Round(dihedral * Math.Max(0, offset - 1)));
 
-                if (dz == 0) Reach(0, offset, x, env.CentreY, z);
+                for (var y = -thickness - knit; y <= thickness; y++)
+                    grid.SetMirrored(x, env.CentreY + drop + y, z, VoxelMaterial.Hull);
+
+                if (dz == 0) Reach(0, offset, x, env.CentreY + drop, z);
             }
         }
 

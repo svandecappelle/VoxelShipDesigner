@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 
 namespace ShipDesign.Core.Procedural;
 
@@ -35,6 +35,7 @@ public static class ShipParameterLimits
         [nameof(ShipParameters.HullCount)] = new(1, 3),
         [nameof(ShipParameters.HullSpacing)] = new(0.1, 6),
         [nameof(ShipParameters.PrimaryHullFraction)] = new(0.2, 0.8),
+        [nameof(ShipParameters.PrimaryHullBreadth)] = new(0.3, 1.5),
         [nameof(ShipParameters.SecondaryHullDrop)] = new(0.2, 4),
         [nameof(ShipParameters.SecondaryHullLength)] = new(0.25, 1),
 
@@ -43,6 +44,7 @@ public static class ShipParameterLimits
 
         [nameof(ShipParameters.WingSpan)] = new(0.5, 36),
         [nameof(ShipParameters.WingSweepDegrees)] = new(-30, 85),
+        [nameof(ShipParameters.WingDihedralDegrees)] = new(-60, 60),
         [nameof(ShipParameters.CannonSize)] = new(0.2, 4),
 
         [nameof(ShipParameters.EngineCount)] = new(0, 10),
