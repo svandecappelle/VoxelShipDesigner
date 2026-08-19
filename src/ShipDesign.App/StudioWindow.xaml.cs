@@ -1,13 +1,18 @@
-using System;
+﻿using System;
 using System.IO;
+using System.Threading;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using ShipDesign.App.Rendering;
 using ShipDesign.Core.Procedural;
+using ShipDesign.Core.Rendering;
+using Vector3 = System.Numerics.Vector3;
 
 namespace ShipDesign.App
 {
@@ -26,6 +31,19 @@ namespace ShipDesign.App
 
         private readonly ShipParameters _parameters;
         private readonly string _designation;
+
+        // Everything the path tracer needs, kept from the build so pressing the button does not
+        // have to grow the ship a second time.
+        private VoxelScene? _scene;
+        private VoxelTint? _tint;
+
+        private CancellationTokenSource? _trace;
+        private WriteableBitmap? _traced;
+
+        // Set while a converged pass is waiting on the dispatcher. The tracer finishes a pass every
+        // fraction of a second and the UI thread cannot always keep up; without this the queue grows
+        // without bound and the window stops answering the mouse.
+        private bool _framePending;
 
         public StudioWindow(ShipParameters parameters, string designation)
         {
@@ -52,6 +70,19 @@ namespace ShipDesign.App
             CompositionTarget.Rendering += OnFrame;
             Closed += (_, _) => CompositionTarget.Rendering -= OnFrame;
 
+            // A traced frame belongs to one fixed viewpoint. Any movement invalidates every sample
+            // already accumulated, so the trace is dropped the moment the view is touched rather
+            // than left running to finish an image of somewhere the camera no longer is.
+            MainViewport.PreviewMouseDown += (_, _) => AbandonTraceOnMove();
+            MainViewport.PreviewMouseWheel += (_, _) => AbandonTraceOnMove();
+            MainViewport.PreviewKeyDown += (_, _) => AbandonTraceOnMove();
+            SizeChanged += (_, _) => AbandonTraceOnMove();
+
+            // The tracer holds no dispatcher resources, but it does hold several threads busy; a
+            // closed window that is still rendering would keep the process alive doing nothing
+            // anyone can see.
+            Closed += (_, _) => _trace?.Cancel();
+
             _spinTimer.Tick += (_, _) => Step();
             _spinTimer.Start();
         }
@@ -69,11 +100,17 @@ namespace ShipDesign.App
             StatusLine.Text = "Génération du rendu studio…";
 
             var snapshot = parameters.Clone();
-            var (grid, result) = await Task.Run(() =>
+            var (grid, result, scene, tint) = await Task.Run(() =>
             {
                 var g = ProceduralShipBuilder.BuildVoxels(snapshot);
-                return (g, StudioMeshBuilder.Build(g, VoxelShipGrower.VoxelSize, snapshot));
+                return (g,
+                    StudioMeshBuilder.Build(g, VoxelShipGrower.VoxelSize, snapshot),
+                    new VoxelScene(g, VoxelShipGrower.VoxelSize),
+                    VoxelTint.For(g));
             });
+
+            _scene = scene;
+            _tint = tint;
 
             var centre = new Point3D(
                 result.Bounds.X + result.Bounds.SizeX / 2,
@@ -200,6 +237,175 @@ namespace ShipDesign.App
             }
         }
 
+
+        /// <summary>
+        /// Starts or stops the path traced render. The traced image is laid over the rasterised
+        /// scene rather than replacing it, so stopping is instant.
+        /// </summary>
+        private void OnToggleTrace(object sender, RoutedEventArgs e)
+        {
+            if (_trace is not null) { StopTrace("Rendu physique interrompu."); return; }
+            StartTrace();
+        }
+
+        private void StartTrace()
+        {
+            if (_scene is null) return;
+            if (MainViewport.Camera is not PerspectiveCamera source) return;
+
+            // Render at the viewport's real pixels rather than its layout size, so the image is
+            // sharp on a scaled display instead of being upsampled by a third.
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var width = (int)Math.Round(MainViewport.ActualWidth * dpi.DpiScaleX);
+            var height = (int)Math.Round(MainViewport.ActualHeight * dpi.DpiScaleY);
+            if (width < 16 || height < 16) return;
+
+            // A ceiling on the long side. Cost is strictly per pixel, and a maximised window on a
+            // 4K display would otherwise put a single pass into the several-second range, which
+            // stops feeling like a render that is converging and starts feeling like one that hung.
+            const int longest = 1600;
+            if (Math.Max(width, height) > longest)
+            {
+                var k = longest / (double)Math.Max(width, height);
+                width = Math.Max(16, (int)Math.Round(width * k));
+                height = Math.Max(16, (int)Math.Round(height * k));
+            }
+
+            var camera = ToRenderCamera(source, width / (double)height);
+
+            _traced = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
+            TracedImage.Source = _traced;
+            TracedImage.Visibility = Visibility.Visible;
+            SavePngButton.IsEnabled = true;
+            TraceButton.Content = "■ ARRÊTER";
+
+            // The orbit has to stop: every pass accumulates from one fixed viewpoint, so a moving
+            // camera would average the ship over an arc and smear it.
+            _spinTimer.Stop();
+
+            var settings = new RenderSettings
+            {
+                Width = width,
+                Height = height,
+
+                // A ceiling rather than a target. The image is worth looking at within a couple of
+                // seconds and keeps cleaning up after that; the user stops it when it is clean
+                // enough, which is the honest way to spend time in a progressive renderer.
+                Samples = 4096,
+            };
+
+            var cts = new CancellationTokenSource();
+            _trace = cts;
+            var scene = _scene;
+            var parameters = _parameters.Clone();
+            var tint = _tint;
+            var started = DateTime.UtcNow;
+
+            StatusLine.Text = $"Rendu physique {width}×{height} — première passe…";
+
+            Task.Run(() =>
+            {
+                VoxelPathTracer.Render(scene, parameters, camera, settings, tint,
+                    onPass: frame =>
+                    {
+                        // Tonemapped here, on the worker, between two passes: the accumulator is not
+                        // being written at this moment, and doing the conversion on the dispatcher
+                        // instead would put a full-frame loop on the UI thread.
+                        if (_framePending) return;
+                        _framePending = true;
+
+                        var pixels = Tonemap.ToBgra(frame, settings.Exposure);
+                        var samples = frame.Samples;
+                        var elapsed = DateTime.UtcNow - started;
+
+                        Dispatcher.InvokeAsync(() =>
+                        {
+                            _framePending = false;
+                            if (cts.IsCancellationRequested || !ReferenceEquals(_trace, cts)) return;
+                            if (_traced is null) return;
+
+                            _traced.WritePixels(
+                                new Int32Rect(0, 0, _traced.PixelWidth, _traced.PixelHeight),
+                                pixels, _traced.PixelWidth * 4, 0);
+
+                            StatusLine.Text =
+                                $"Rendu physique {settings.Width}×{settings.Height} — {samples} échantillon(s) par pixel, " +
+                                $"{elapsed.TotalSeconds:F0} s — le grain décroît en 1/racine(échantillons)";
+                        }, DispatcherPriority.Background);
+                    },
+                    cancellation: cts.Token);
+            }, cts.Token).ContinueWith(_ =>
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (!ReferenceEquals(_trace, cts)) return;
+                    _trace = null;
+                    TraceButton.Content = "◐ RENDU PHYSIQUE";
+                }));
+        }
+
+        private void StopTrace(string status)
+        {
+            _trace?.Cancel();
+            _trace = null;
+            TraceButton.Content = "◐ RENDU PHYSIQUE";
+            if (status.Length > 0) StatusLine.Text = status;
+            if (SpinToggle.IsChecked == true) _spinTimer.Start();
+        }
+
+        /// <summary>
+        /// Converts the viewport's camera into the tracer's own. The one trap is the angle: WPF's
+        /// <see cref="PerspectiveCamera.FieldOfView"/> is measured horizontally and the tracer's is
+        /// measured vertically, so passing it straight through would frame a wide window far too
+        /// tightly and a tall one far too loosely.
+        /// </summary>
+        private static RenderCamera ToRenderCamera(PerspectiveCamera camera, double aspect)
+        {
+            var horizontal = Math.Tan(camera.FieldOfView * 0.5 * Math.PI / 180.0);
+            var vertical = Math.Atan(horizontal / aspect) * 2.0 * 180.0 / Math.PI;
+
+            var position = camera.Position;
+            var target = position + camera.LookDirection;
+            var up = camera.UpDirection;
+
+            return new RenderCamera(
+                new Vector3((float)position.X, (float)position.Y, (float)position.Z),
+                new Vector3((float)target.X, (float)target.Y, (float)target.Z),
+                new Vector3((float)up.X, (float)up.Y, (float)up.Z),
+                (float)vertical);
+        }
+
+        private void OnSaveTraced(object sender, RoutedEventArgs e)
+        {
+            if (_traced is null) return;
+
+            var dialog = new SaveFileDialog
+            {
+                Title = "Enregistrer le rendu",
+                FileName = _designation + ".png",
+                Filter = "Image PNG|*.png",
+                DefaultExt = ".png",
+            };
+
+            if (dialog.ShowDialog(this) != true) return;
+
+            try
+            {
+                var encoder = new PngBitmapEncoder();
+
+                // A snapshot, not the live bitmap: the tracer keeps writing into it, and encoding a
+                // surface that is still being painted would save a half-updated frame.
+                encoder.Frames.Add(BitmapFrame.Create(_traced.Clone()));
+
+                using var file = File.Create(dialog.FileName);
+                encoder.Save(file);
+                StatusLine.Text = $"Rendu enregistré dans {dialog.FileName}";
+            }
+            catch (Exception ex)
+            {
+                StatusLine.Text = $"Échec de l'enregistrement : {ex.Message}";
+            }
+        }
+
         private void OnGlowToggled(object sender, RoutedEventArgs e)
         {
             var visible = GlowToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -242,8 +448,30 @@ namespace ShipDesign.App
 
         private void OnSpinToggled(object sender, RoutedEventArgs e)
         {
-            if (SpinToggle.IsChecked == true) _spinTimer.Start();
-            else _spinTimer.Stop();
+            if (SpinToggle.IsChecked == true)
+            {
+                AbandonTraceOnMove();
+                _spinTimer.Start();
+            }
+            else
+            {
+                _spinTimer.Stop();
+            }
+        }
+
+        /// <summary>Drops a running trace and takes its image down, because the viewpoint it was
+        /// accumulating is about to stop being the one on screen.</summary>
+        private void AbandonTraceOnMove()
+        {
+            if (_trace is null && TracedImage.Visibility != Visibility.Visible) return;
+
+            var wasRunning = _trace is not null;
+            StopTrace(wasRunning ? "Rendu physique abandonné : le point de vue a changé." : string.Empty);
+
+            TracedImage.Visibility = Visibility.Collapsed;
+            TracedImage.Source = null;
+            _traced = null;
+            SavePngButton.IsEnabled = false;
         }
     }
 }

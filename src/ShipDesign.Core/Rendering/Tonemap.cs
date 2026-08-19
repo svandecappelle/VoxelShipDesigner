@@ -1,4 +1,4 @@
-namespace ShipDesign.Core.Rendering;
+﻿namespace ShipDesign.Core.Rendering;
 
 /// <summary>
 /// Turns the tracer's linear radiance into 8-bit sRGB for display.
@@ -17,23 +17,33 @@ public static class Tonemap
     /// Dividing by the sample count first is what makes a progressive render legible: pass one and
     /// pass two hundred then have the same brightness, and the image visibly loses grain instead of
     /// visibly getting lighter.
+    ///
+    /// Alpha carries the frame's coverage, so the caller can lay the ship over a background of its
+    /// own choosing.
     /// </summary>
     public static byte[] ToBgra(VoxelPathTracer.Frame frame, float exposure = 1f)
     {
         var pixels = new byte[(long)frame.Width * frame.Height * 4];
-        var scale = exposure / MathF.Max(1, frame.Samples);
+        var samples = MathF.Max(1, frame.Samples);
 
         for (long p = 0, i = 0; p < (long)frame.Width * frame.Height; p++, i += 3)
         {
-            var r = Encode(frame.Accumulator[i] * scale);
-            var g = Encode(frame.Accumulator[i + 1] * scale);
-            var b = Encode(frame.Accumulator[i + 2] * scale);
+            var covered = frame.Coverage[p];
+
+            // Nothing but sky here. Left fully transparent so the page underneath -- the studio's
+            // own lit backdrop -- shows through rather than being replaced by a flat field.
+            if (covered <= 0f) continue;
+
+            // Divided by the samples that actually landed on the ship, not by all of them. Using
+            // the total would darken every silhouette edge in proportion to how little of the pixel
+            // the hull covers, which is the halo that gives a badly composited render away.
+            var scale = exposure / covered;
 
             var o = p * 4;
-            pixels[o] = b;
-            pixels[o + 1] = g;
-            pixels[o + 2] = r;
-            pixels[o + 3] = 255;
+            pixels[o] = Encode(frame.Accumulator[i + 2] * scale);
+            pixels[o + 1] = Encode(frame.Accumulator[i + 1] * scale);
+            pixels[o + 2] = Encode(frame.Accumulator[i] * scale);
+            pixels[o + 3] = (byte)Math.Clamp((int)MathF.Round(covered / samples * 255f), 0, 255);
         }
 
         return pixels;

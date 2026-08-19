@@ -41,6 +41,16 @@
                         Click="OnOpenSheet"
                         ToolTip="Planche de présentation : vue 3/4, élévations orthographiques, palette et dimensions" />
 
+                <Button x:Name="TraceButton" Content="◐ RENDU PHYSIQUE" Margin="28,0,0,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Padding="12,7"
+                        Click="OnToggleTrace"
+                        ToolTip="Lance un rendu par lancer de chemins depuis l'angle actuel : ombres douces, lumière rebondie et hublots réellement émissifs. L'image s'affine tant qu'on la laisse tourner." />
+
+                <Button x:Name="SavePngButton" Content="⬇ PNG" Margin="8,0,0,0" IsEnabled="False"
+                        Style="{StaticResource SecondaryButtonStyle}" Padding="12,7"
+                        Click="OnSaveTraced"
+                        ToolTip="Enregistre l'image tracée telle qu'elle est à cet instant" />
+
                 <Button x:Name="ExportBundleButton" Content="⬇ BUNDLE UNITY" Margin="8,0,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Padding="12,7"
                         Click="OnExportBundle"
@@ -84,6 +94,14 @@
                     <BlurEffect Radius="8" KernelType="Gaussian" />
                 </h:HelixViewport3D.Effect>
             </h:HelixViewport3D>
+
+            <!-- The traced image sits over the rasterised scene rather than replacing it. Laying it
+                 on top means the raster view is still there underneath, so cancelling a trace is
+                 instant and costs nothing to rebuild. Stretch is Uniform and the image is pixel
+                 sized to the viewport, so a frame started before a resize stays undistorted instead
+                 of being smeared to fit. -->
+            <Image x:Name="TracedImage" Visibility="Collapsed" Stretch="Uniform"
+                   RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False" />
         </Grid>
 
         <Border Grid.Row="2" Background="{StaticResource BgPanelBrush}"

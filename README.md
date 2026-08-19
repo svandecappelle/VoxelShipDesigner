@@ -17,6 +17,7 @@ ces valeurs et par une graine.
 - [Silhouettes](#silhouettes)
 - [Naviguer dans la vue 3D](#naviguer-dans-la-vue-3d)
 - [Rendu studio](#rendu-studio)
+- [Rendu physique](#rendu-physique)
 - [Planche de présentation](#planche-de-présentation)
 - [Détail : les canons en bout d'aile](#détail--les-canons-en-bout-daile)
 - [Exporter vers Unity](#exporter-vers-unity)
@@ -138,6 +139,29 @@ la vue principale ne peut pas montrer : **occlusion ambiante** par voxel, **ombr
 lancer de rayon, et un **halo composité** en passe séparée.
 
 ![Rendu studio](docs/images/04-studio.png)
+
+## Rendu physique
+
+Le bouton **RENDU PHYSIQUE** du studio lance un **lancer de chemins** depuis l'angle affiché. Là où
+la vue interactive approche l'éclairage, celui-ci le calcule : ombres douces, lumière qui rebondit
+d'une surface à l'autre, et hublots et tuyères qui éclairent réellement la tôle autour d'eux au lieu
+d'être seulement lumineux.
+
+![Rendu physique](docs/images/07-path-traced.png)
+
+L'image s'affine tant qu'on la laisse tourner. Elle est utilisable en une ou deux secondes, et le
+grain décroît en 1/√échantillons — chaque division du bruit par deux coûte quatre fois plus de
+temps, ce qui est toute l'économie d'un lancer de chemins. Le compteur en bas de fenêtre indique où
+en est la convergence ; **⬇ PNG** enregistre l'image telle qu'elle est à cet instant.
+
+Trois choses valent d'être sues :
+
+- Le rendu appartient à **un point de vue fixe**. Toucher la vue l'abandonne, plutôt que de le
+  laisser finir l'image d'un endroit où la caméra n'est plus.
+- Le ciel sert de lumière d'ambiance, mais **n'est pas peint derrière le vaisseau** : le canal alpha
+  porte la couverture, si bien que l'image se pose sur le décor du studio au lieu de le recouvrir.
+- Les couleurs viennent de la même source que l'export `.glb`, donc une image tracée et un fichier
+  livré à Unity ne peuvent pas être en désaccord sur la livrée.
 
 ## Planche de présentation
 

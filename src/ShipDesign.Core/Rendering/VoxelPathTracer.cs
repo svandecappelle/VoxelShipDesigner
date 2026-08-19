@@ -87,6 +87,17 @@ public sealed record RenderSettings
     public ShipColor SkyHorizon { get; init; } = new(0.020f, 0.045f, 0.075f);
     public float SkyIntensity { get; init; } = 1.0f;
 
+    /// <summary>
+    /// Stops applied when the linear radiance is turned into pixels.
+    ///
+    /// The tracer works in absolute light, where a sunlit white panel lands well above one and the
+    /// tone curve then compresses everything above that towards white together. Left at unity the
+    /// result is a ship with correct shading and no colour left in it -- a navy livery reads as pale
+    /// grey. This pulls the exposure down so the mid-tones sit where the eye expects them and the
+    /// paint survives.
+    /// </summary>
+    public float Exposure { get; init; } = 0.34f;
+
     /// <summary>How much light the lamps actually throw. The window and exhaust materials are
     /// treated as real emitters here, so they light the hull around them -- which no amount of
     /// baking into a fixed-function viewport can do.</summary>
@@ -118,11 +129,19 @@ public static class VoxelPathTracer
             Width = width;
             Height = height;
             Accumulator = new float[(long)width * height * 3];
+            Coverage = new float[(long)width * height];
         }
 
         public int Width { get; }
         public int Height { get; }
         public float[] Accumulator { get; }
+
+        /// <summary>How many of this pixel's samples landed on the ship. It doubles as the alpha
+        /// channel, which is what lets the traced image drop onto the studio's own backdrop instead
+        /// of pasting a flat sky over it, and it is a fraction rather than a flag so a silhouette
+        /// edge crossing a pixel comes out half covered rather than jagged.</summary>
+        public float[] Coverage { get; }
+
         public int Samples { get; internal set; }
     }
 
@@ -165,12 +184,19 @@ public static class VoxelPathTracer
                     // Jitter inside the pixel: this is the anti-aliasing, and it costs nothing
                     // because the samples were being taken anyway.
                     var ray = basis.RayThrough(x + rng.NextFloat(), y + rng.NextFloat());
-                    var colour = Trace(scene, palette, sun, settings, ray.Origin, ray.Direction, ref rng);
+                    var colour = Trace(scene, palette, sun, settings, ray.Origin, ray.Direction,
+                        ref rng, out var hitShip);
+
+                    // A sample that saw only sky contributes nothing at all, not even a dark
+                    // colour. Averaging the sky into the hull's colour is what would fringe every
+                    // silhouette edge with background once the frame is composited.
+                    if (!hitShip) continue;
 
                     var i = row + x * 3;
                     frame.Accumulator[i] += colour.X;
                     frame.Accumulator[i + 1] += colour.Y;
                     frame.Accumulator[i + 2] += colour.Z;
+                    frame.Coverage[(long)y * settings.Width + x] += 1f;
                 }
             });
 
@@ -183,8 +209,9 @@ public static class VoxelPathTracer
 
     private static Vector3 Trace(
         VoxelScene scene, Palette palette, Sun sun, RenderSettings settings,
-        Vector3 origin, Vector3 direction, ref Rng rng)
+        Vector3 origin, Vector3 direction, ref Rng rng, out bool hitShip)
     {
+        hitShip = false;
         var radiance = Vector3.Zero;
         var throughput = Vector3.One;
         var maxDistance = scene.Radius * 8f + 1f;
@@ -193,10 +220,13 @@ public static class VoxelPathTracer
         {
             if (!scene.Trace(origin, direction, maxDistance, out var hit))
             {
-                radiance += throughput * Sky(settings, direction);
+                // Only bounces collect the sky. The camera ray deliberately does not: the sky is
+                // there to light the ship, not to be the picture behind it.
+                if (bounce > 0) radiance += throughput * Sky(settings, direction);
                 break;
             }
 
+            hitShip = true;
             var surface = palette.At(hit);
             radiance += throughput * surface.Emission;
 
