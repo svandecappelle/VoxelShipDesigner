@@ -161,13 +161,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool DorsalSpine { get => _parameters.DorsalSpine; set { _parameters.DorsalSpine = value; OnPropertyChanged(); Rebuild(); } }
     public float SpineHeight { get => _parameters.SpineHeight; set { _parameters.SpineHeight = value; OnPropertyChanged(); Rebuild(); } }
 
-    public WingStyle WingStyle { get => _parameters.WingStyle; set { _parameters.WingStyle = value; OnPropertyChanged(); Rebuild(); } }
+    public WingStyle WingStyle
+    {
+        get => _parameters.WingStyle;
+        set
+        {
+            _parameters.WingStyle = value;
+            OnPropertyChanged();
+
+            // The panel height slider only applies to one planform, so its visibility follows this.
+            OnPropertyChanged(nameof(IsPanelWing));
+            Rebuild();
+        }
+    }
     public float WingSpan { get => _parameters.WingSpan; set { _parameters.WingSpan = value; OnPropertyChanged(); Rebuild(); } }
     public float WingSweepDegrees { get => _parameters.WingSweepDegrees; set { _parameters.WingSweepDegrees = value; OnPropertyChanged(); Rebuild(); } }
     public float WingDihedralDegrees { get => _parameters.WingDihedralDegrees; set { _parameters.WingDihedralDegrees = value; OnPropertyChanged(); Rebuild(); } }
     public float WingChord { get => _parameters.WingChord; set { _parameters.WingChord = value; OnPropertyChanged(); Rebuild(); } }
     public float WingTaper { get => _parameters.WingTaper; set { _parameters.WingTaper = value; OnPropertyChanged(); Rebuild(); } }
     public float WingThickness { get => _parameters.WingThickness; set { _parameters.WingThickness = value; OnPropertyChanged(); Rebuild(); } }
+    public float WingHeight { get => _parameters.WingHeight; set { _parameters.WingHeight = value; OnPropertyChanged(); Rebuild(); } }
+
+    /// <summary>Panel height only means anything on a panel, so its slider only appears on one.</summary>
+    public bool IsPanelWing => _parameters.WingStyle == WingStyle.Panel;
     public float WingPosition { get => _parameters.WingPosition; set { _parameters.WingPosition = value; OnPropertyChanged(); Rebuild(); } }
     public HullMount WingMount { get => _parameters.WingMount; set { _parameters.WingMount = value; OnPropertyChanged(); Rebuild(); } }
     public bool WingtipCannons { get => _parameters.WingtipCannons; set { _parameters.WingtipCannons = value; OnPropertyChanged(); Rebuild(); } }
@@ -379,6 +395,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         p.WingChord = Drift(p.WingChord, 0.2f, 3f);
         p.WingTaper = Drift(p.WingTaper, 0f, 1f);
         p.WingThickness = Drift(p.WingThickness, 0.2f, 3f);
+        p.WingHeight = Drift(p.WingHeight, 0.2f, 4f);
         p.WingPosition = Drift(p.WingPosition, 0.3f, 0.8f);
 
         // Only when the ship already has some. Drifting it up from zero would put an encrusted

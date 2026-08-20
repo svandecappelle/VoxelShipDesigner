@@ -90,6 +90,24 @@ rectangle par une diagonale donne un carré à un bout de l'effilement, un hexag
 dague à l'autre. C'est toute la différence entre le chasseur et l'intercepteur, et elle coûte un
 paramètre qui existait déjà au lieu d'un nouveau.
 
+Deux autres choses manquaient, et aucune n'était un réglage mal choisi.
+
+La **hauteur du panneau** était dérivée de sa corde et figée à un — raisonnement défendable, un
+panneau étant à peu près carré dans son plan, et qui donnait un vaisseau avec toutes les bonnes
+pièces aux bons endroits et exactement les mauvaises proportions : celui de la référence est trois
+fois plus haut que profond.
+
+Et la **sphère** est une forme de coque à part. Un fuseau à longueur, maître-bau et creux égaux en
+a le contour et pas la forme : son profil n'est pas symétrique d'avant en arrière, et la section
+porte une surélévation dorsale et une quille plus plate qui en font une goutte. Une bille de cockpit
+n'a ni haut ni avant — c'est l'argument du cube, et il appelle la même réponse : les trois axes
+dérivés de la longueur, l'enveloppe figée, et une section **circulaire** au lieu du trapèze chanfreiné
+que prend toute coque allongée.
+
+Le panneau lui-même se lit par son **cadre** : une plaque aussi plate n'a aucun relief propre pour
+accrocher la lumière, donc ce qui la distingue d'une dalle est un cadre clair en saillie sur un
+collecteur sombre en retrait, avec les croisillons en X que porte la référence.
+
 L'oiseau de proie klingon a demandé huit réglages que le générateur n'avait pas, et ce sont eux qui
 rendent la silhouette possible plutôt qu'approximative :
 

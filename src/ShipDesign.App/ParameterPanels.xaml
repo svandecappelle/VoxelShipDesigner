@@ -253,6 +253,14 @@
             <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="3" Value="{Binding WingThickness}" Margin="0,0,0,10"
                     ToolTip="Indépendante de la coque. Par défaut l'épaisseur suivait la hauteur de coque, si bien qu'élargir le corps épaississait les ailes avec lui." />
 
+            <Grid Margin="0,0,0,4" Visibility="{Binding IsPanelWing, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="Hauteur du panneau" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding WingHeight, StringFormat='{}{0:0.0}×'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="4" Value="{Binding WingHeight}" Margin="0,0,0,10"
+                    Visibility="{Binding IsPanelWing, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    ToolTip="Hauteur de la plaque, en multiple de sa corde. Un panneau de TIE est environ trois fois plus haut que profond." />
+
             <Grid Margin="0,0,0,4">
                 <TextBlock Text="Position" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
                 <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding WingPosition, StringFormat='{}{0:P0}'}" />

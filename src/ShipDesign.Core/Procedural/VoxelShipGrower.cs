@@ -104,11 +104,12 @@ public static class VoxelShipGrower
 
         // Across the beam, though, a disc really does take its width from the length -- and so, in
         // all three axes, does a cube.
-        var selfSized = HullShapeProfile.IsDisc(p.HullShape) || p.HullShape == HullShape.Cube;
+        var selfSized = HullShapeProfile.IsDisc(p.HullShape)
+                        || p.HullShape is HullShape.Cube or HullShape.Sphere;
 
         var planHalfWidth = selfSized ? Math.Max(halfWidth, length / 2) : halfWidth;
 
-        if (p.HullShape == HullShape.Cube)
+        if (p.HullShape is HullShape.Cube or HullShape.Sphere)
             halfHeight = Math.Max(halfHeight, length / 2);
 
         // A composite ship stacks its hulls vertically, so it is the *height* of the box that grows
@@ -170,6 +171,10 @@ public static class VoxelShipGrower
         /// prism.
         /// </summary>
         public bool Rigid { get; init; }
+
+        /// <summary>Whether the section is a circle. The chamfered trapezoid every other hull takes
+        /// is a machined edge; a ball does not have one.</summary>
+        public bool Round { get; init; }
 
         /// <summary>0..1, carried through from the parameters so <see cref="Section"/> can flatten
         /// the underside. Kept on the envelope rather than passed around because every caller of
@@ -266,6 +271,7 @@ public static class VoxelShipGrower
             return new Envelope
             {
                 Rigid = Rigid,
+                Round = Round,
 
                 // Carried for the same reason, and it was not before: a composite ship's hulls all
                 // go through here, so a flat keel set on one of them was being reset to zero the
@@ -1109,6 +1115,7 @@ public static class VoxelShipGrower
             InnerHalfWidth = inner,
             KeelFlatness = keelFlatness,
             Rigid = rigid,
+            Round = HullShapeProfile.IsRound(shape),
         };
     }
 
@@ -1259,6 +1266,17 @@ public static class VoxelShipGrower
         // No shoulder at all on a rigid hull: the deck runs out to the flank at full height, which
         // is what turns the section from an octagon into the square a cube needs.
         if (env.Rigid) shoulder = 0f;
+
+        // A ball closes on a circle instead, which the shoulder ramp cannot express: it holds the
+        // deck flat across the middle and then falls away, which is a machined edge and not a curve.
+        if (env.Round)
+        {
+            var t = hw <= 0 ? 0f : offset / (float)hw;
+            var circle = MathF.Sqrt(MathF.Max(0f, 1f - t * t));
+            yTop = env.CentreY + (int)MathF.Round(env.Top[z] * circle);
+            yBottom = env.CentreY - (int)MathF.Round(env.Bottom[z] * circle);
+            return true;
+        }
 
         yTop = env.CentreY + (int)MathF.Round(env.Top[z] * (1f - shoulder * 0.62f));
 
@@ -1815,10 +1833,10 @@ public static class VoxelShipGrower
     {
         var taper = Math.Clamp(p.WingTaper, 0f, 1f);
 
-        // As tall as it is deep. A TIE's panel is roughly square in its own plane, and deriving the
-        // height from the chord keeps it that way at every size instead of adding a knob whose only
-        // sane value would be "the same as the other one".
-        var halfHeight = Math.Max(2, rootChord);
+        // Tall and narrow, or square, or anything between. Fixing this to the chord gave a ship with
+        // every part in the right place and the wrong proportions: a TIE's panel is about three
+        // times taller than it is deep.
+        var halfHeight = Math.Max(2, (int)MathF.Round(rootChord * Math.Clamp(p.WingHeight, 0.2f, 4f)));
 
         // The strut, from the hull's flank out to the plate. Short and square, and built first so
         // the plate has something to land on -- the plate is the only part of this that would
@@ -1834,26 +1852,51 @@ public static class VoxelShipGrower
         }
 
         var plateX = rootHalfWidth + span;
+        var plateThickness = Math.Max(1, thickness);
 
-        for (var dx = 0; dx < Math.Max(1, thickness); dx++)
+        // The outline, and how far inside it the frame runs. A panel this flat has no relief of its
+        // own to catch the light, so what makes it read as a panel rather than as a slab is entirely
+        // the frame around a darker face -- and on the reference that frame is a good fraction of
+        // the plate's width, not a hairline.
+        var cut = 1f + (1f - taper);
+        var frame = Math.Max(1, (int)MathF.Round(halfHeight * 0.09f));
+
         for (var dy = -halfHeight; dy <= halfHeight; dy++)
         for (var dz = -rootChord; dz <= rootChord; dz++)
         {
+            var y = MathF.Abs(dy) / halfHeight;
+            var z0 = MathF.Abs(dz) / rootChord;
+
             // The corner cut. At taper 0 the threshold is 2, which no point reaches, so the plate is
             // a rectangle; at taper 1 it is 1 and the plate closes to a diamond.
-            var corner = MathF.Abs(dy) / halfHeight + MathF.Abs(dz) / (float)rootChord;
-            if (corner > 1f + (1f - taper)) continue;
+            var corner = y + z0;
+            if (corner > cut) continue;
 
-            // Sweep cants the plate instead of trailing it: the top leans aft and the bottom
-            // forward, which is what separates an interceptor's raked dagger from a flat hexagon.
+            // Frame if the outline is within reach in any direction: the two ends, the two long
+            // edges, or the cut corner itself.
+            var onFrame =
+                halfHeight - Math.Abs(dy) < frame ||
+                rootChord - Math.Abs(dz) < frame ||
+                cut - corner < frame / (float)halfHeight;
+
+            // Bracing across the face: the diagonals meeting at the middle, plus the band the strut
+            // lands on. The reference carries exactly this, and without it the interior is a flat
+            // void the size of the whole ship.
+            var brace =
+                Math.Abs(Math.Abs(dy) * rootChord - Math.Abs(dz) * halfHeight) < frame * halfHeight ||
+                Math.Abs(dy) < frame;
+
             var z = centerZ + dz + (int)MathF.Round(sweep * dy);
             if (z < 0 || z >= len) continue;
 
-            // The rim is darker, which is what makes a flat plate read as a panel in a frame rather
-            // than as a slab -- there is no other relief on it to catch the light.
-            var onRim = corner > (1f + (1f - taper)) - 1.2f;
-            grid.SetMirrored(plateX + dx, env.CentreY + dy, z,
-                onRim ? VoxelMaterial.HullDark : VoxelMaterial.Hull);
+            var material = onFrame || brace ? VoxelMaterial.Hull : VoxelMaterial.HullDark;
+
+            // The frame stands proud of the face. That is the difference between a panel and a
+            // painted rectangle: the collector is recessed behind its structure, so the frame casts
+            // a shadow onto it and the plate has an edge from any angle.
+            var depth = onFrame || brace ? plateThickness : Math.Max(1, plateThickness - 1);
+            for (var dx = 0; dx < depth; dx++)
+                grid.SetMirrored(plateX + dx, env.CentreY + dy, z, material);
         }
 
         // The tip is the middle of the plate's outer face, so a marker or a gun seated on it sits on

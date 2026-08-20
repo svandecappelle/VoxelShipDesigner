@@ -40,6 +40,7 @@ public sealed class EnumLabelConverter : IValueConverter
         [HullShape.Ring] = "Anneau",
         [HullShape.Fork] = "Fourche",
         [HullShape.Cube] = "Cube",
+        [HullShape.Sphere] = "Sphère",
 
         [HullArrangement.Parallel] = "Parallèles",
         [HullArrangement.Composite] = "Soucoupe + ingénierie",

@@ -44,6 +44,16 @@ public enum HullShape
     /// quietly.
     /// </summary>
     Cube,
+
+    /// <summary>
+    /// A ball: circular in plan, circular in section, the same across all three axes.
+    ///
+    /// Reachable in outline from a spindle at equal length, beam and depth, and not in fact: the
+    /// spindle's profile is not symmetric fore and aft, and the hull section carries a dorsal rise
+    /// and a shallower keel that between them make a teardrop. A cockpit ball has no top and no
+    /// front, which is the same argument the cube makes and needs the same answer.
+    /// </summary>
+    Sphere,
 }
 
 /// <summary>Width profiles for <see cref="HullShape"/>.</summary>
@@ -79,6 +89,9 @@ public static class HullShapeProfile
             // flat. The chamfers a slab carries at bow and stern are exactly what a cube must not
             // have.
             HullShape.Cube => 1f,
+
+            // A circle, exactly: the half-width at u is the height of a unit circle above it.
+            HullShape.Sphere => MathF.Sqrt(MathF.Max(0f, 1f - (2f * u - 1f) * (2f * u - 1f))),
 
             HullShape.Slab => u < 0.1f
                 ? 0.55f + 0.45f * (u / 0.1f)
@@ -128,6 +141,10 @@ public static class HullShapeProfile
         // square at one setting.
         HullShape.Cube => Math.Max(4, (int)MathF.Round(lengthVoxels * 0.5f)),
 
+        // Same again: a ball's diameter is its length, and asking for it through the beam would
+        // need two sliders set to values that depend on the hull class to describe one number.
+        HullShape.Sphere => Math.Max(4, (int)MathF.Round(lengthVoxels * 0.5f)),
+
         HullShape.Fork => Math.Max(maxHalfWidth, (int)MathF.Round(lengthVoxels * 0.2f)),
         _ => maxHalfWidth,
     };
@@ -146,7 +163,12 @@ public static class HullShapeProfile
     /// not a rough cube, it is not a cube. Only the *silhouette* is frozen -- the surface passes
     /// still panel and encrust it, which is what keeps it from looking like a solid of revolution.
     /// </summary>
-    public static bool IsRigid(HullShape shape) => shape is HullShape.Cube;
+    public static bool IsRigid(HullShape shape) => shape is HullShape.Cube or HullShape.Sphere;
+
+    /// <summary>Whether the hull's cross-section is a circle rather than the chamfered trapezoid
+    /// every elongated hull takes. Only a ball wants this: the chamfer is a machined edge, and a
+    /// sphere has none.</summary>
+    public static bool IsRound(HullShape shape) => shape is HullShape.Sphere;
 
     /// <summary>Maximum half-height in voxels. Discs are flattened: their width now comes from the
     /// length, so keeping the full height would make a sphere rather than a saucer.</summary>
@@ -155,7 +177,7 @@ public static class HullShapeProfile
         HullShape.Saucer or HullShape.Ring => Math.Max(2, (int)MathF.Round(maxHalfHeight * 0.8f)),
 
         // The third edge, from the same source as the other two.
-        HullShape.Cube => Math.Max(2, (int)MathF.Round(lengthVoxels * 0.5f)),
+        HullShape.Cube or HullShape.Sphere => Math.Max(2, (int)MathF.Round(lengthVoxels * 0.5f)),
 
         _ => maxHalfHeight,
     };
@@ -226,6 +248,7 @@ public static class HullShapeProfile
 
             // A tall slab-sided box.
             HullShape.Cube => 1f,
+            HullShape.Sphere => WidthAt(HullShape.Sphere, u, taper),
 
             HullShape.Slab => WidthAt(HullShape.Slab, u, taper),
 

@@ -334,14 +334,14 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.HullArrangement = HullArrangement.Parallel;
                 p.HullCount = 1;
 
-                // A ball, as near as an elongated planform gets to one. The length is floored at
-                // forty voxels by the grower, so roundness has to come from meeting that floor with
-                // the beam and the depth rather than from shortening the hull below it.
-                p.HullShape = HullShape.Spindle;
+                // An actual ball. A spindle at equal length, beam and depth is the same outline and
+                // not the same shape: its profile is not symmetric fore and aft, and the section's
+                // dorsal rise makes a teardrop out of it.
+                p.HullShape = HullShape.Sphere;
                 p.Length = 6f;
                 p.Beam = 6f;
-                p.Depth = 5.6f;
-                p.Taper = 0.35f;
+                p.Depth = 6f;
+                p.Taper = 0.5f;
                 p.KeelFlatness = 0f;
                 p.Decks = 1;
 
@@ -349,9 +349,13 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 // struts. Taper cuts their corners into the hexagon.
                 p.WingStyle = WingStyle.Panel;
                 p.WingSpan = 3f;
-                p.WingChord = 2f;
-                p.WingTaper = 0.72f;
-                p.WingThickness = 0.5f;
+                p.WingChord = 1.5f;
+
+                // Three times taller than deep, which is the proportion that reads as a TIE and the
+                // one a chord-derived height could not express at any setting.
+                p.WingHeight = 3f;
+                p.WingTaper = 0.6f;
+                p.WingThickness = 1.1f;
                 p.WingSweepDegrees = 0f;
                 p.WingtipCannons = false;
 
@@ -375,11 +379,11 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.HullClass = HullClass.Fighter;
                 p.HullArrangement = HullArrangement.Parallel;
                 p.HullCount = 1;
-                p.HullShape = HullShape.Spindle;
+                p.HullShape = HullShape.Sphere;
                 p.Length = 6f;
                 p.Beam = 6f;
-                p.Depth = 5.6f;
-                p.Taper = 0.45f;
+                p.Depth = 6f;
+                p.Taper = 0.5f;
                 p.KeelFlatness = 0f;
                 p.Decks = 1;
 
@@ -389,10 +393,11 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 // separates them on screen either.
                 p.WingStyle = WingStyle.Panel;
                 p.WingSpan = 3.4f;
-                p.WingChord = 2.3f;
-                p.WingTaper = 0.96f;
-                p.WingThickness = 0.45f;
-                p.WingSweepDegrees = 34f;
+                p.WingChord = 1.7f;
+                p.WingHeight = 2.6f;
+                p.WingTaper = 0.9f;
+                p.WingThickness = 1f;
+                p.WingSweepDegrees = 22f;
                 p.WingtipCannons = false;
 
                 p.EngineCount = 2;

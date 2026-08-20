@@ -47,6 +47,10 @@ public sealed class HullShapeIconConverter : IValueConverter
         // the same scale, so drawing the cube the full 44 wide would say its beam matches a
         // cruiser's when what it actually says is that all three of its edges are equal.
         [HullShape.Cube] = "M 11,1 L 33,1 L 33,21 L 11,21 Z",
+
+        // A circle, and to the same scale as the square beside it: both take all three of their
+        // dimensions from the length, so both are as wide as they are long.
+        [HullShape.Sphere] = "M 22,1 A 10,10 0 1 1 21.9,1 Z",
     };
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

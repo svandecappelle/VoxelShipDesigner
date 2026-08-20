@@ -170,6 +170,17 @@ public sealed class ShipParameters
     public float WingThickness { get; set; } = 1f;
 
     /// <summary>
+    /// Height of a <see cref="WingStyle.Panel"/> plate, as a multiple of its chord. Ignored by every
+    /// other planform, which has no height to speak of.
+    ///
+    /// It was derived from the chord and fixed at one, on the reasoning that a panel is roughly
+    /// square in its own plane and a second knob would only ever be set to match the first. A TIE's
+    /// panels are about three times taller than they are deep, so that reasoning produced a ship
+    /// with the right parts in the right places and entirely the wrong proportions.
+    /// </summary>
+    public float WingHeight { get; set; } = 1f;
+
+    /// <summary>
     /// Where the wings meet the hull, 0 at the bow and 1 at the stern.
     ///
     /// This was a per-seed jitter around mid-hull and nothing else, so wings could never be put
