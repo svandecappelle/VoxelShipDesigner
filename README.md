@@ -94,8 +94,21 @@ arrière et un dièdre plus doux, avec des nacelles warp dessous.
 
 Le cube, lui, a demandé une forme de coque à part : `Cube` fixe ses trois arêtes depuis la longueur,
 comme une soucoupe tire son diamètre de la sienne, et gèle l'enveloppe — pas d'ondes, pas de bruit,
-pas de chanfrein de section. Les six faces mesurent 98 % à 100 % de couverture sur leur propre plan ;
-seul le toit est creusé, d'un ou deux voxels, par les passes de surface.
+pas de chanfrein de section.
+
+Il a aussi demandé une passe de surface d'un genre nouveau. Toutes les autres trouvent leur surface
+en demandant quel est le voxel le plus haut d'une colonne : réponse rapide et parfaitement suffisante
+pour une coque qu'on regarde d'en haut, et aucune réponse pour ses flancs, son dessous et sa proue.
+Ceux-là étaient plats parce que rien ne les avait jamais regardés — invisible sur un vaisseau, fatal
+sur un cube dont cinq faces sont autant en vue que la sixième.
+
+L'**encroûtement** parcourt donc des faces et non des colonnes : tout voxel plein ayant un voisin
+vide est une face avec une direction, et on bâtit dessus — plaques, conduits, panneaux en creux
+derrière un rebord, blocs en saillie, hublots. Rien n'est creusé : le relief vient de ce qu'on
+ajoute, si bien que la passe ne peut ni percer une paroi mince ni détacher un morceau. Chaque motif
+est décidé en hachant ses propres coordonnées plutôt qu'en tirant du générateur partagé, parce que
+l'ordre de parcours d'un ensemble n'est pas une garantie du langage : à graine égale, deux
+constructions doivent donner le même cube, et c'est vérifié.
 
 | Univers | Silhouette | Ce qui la caractérise |
 |---|---|---|

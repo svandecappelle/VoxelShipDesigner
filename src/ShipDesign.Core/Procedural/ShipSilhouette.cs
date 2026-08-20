@@ -121,9 +121,10 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.Nacelles = false;
                 p.Deflector = false;
 
-                // What a cube has instead of a silhouette. Turrets are scattered over the faces and
-                // read as the protruding blocks the surface is covered in, not as guns.
-                p.TurretCount = 18;
+                // What a cube has instead of a silhouette. The encrustation is the whole design:
+                // a cube's six faces are all equally in view, and a plain one is a grey box.
+                p.Encrustation = 1f;
+                p.TurretCount = 10;
                 p.GreebleDensity = 1f;
             }),
 

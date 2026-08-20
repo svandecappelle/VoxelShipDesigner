@@ -175,6 +175,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public bool Greebles { get => _parameters.Greebles; set { _parameters.Greebles = value; OnPropertyChanged(); Rebuild(); } }
     public float GreebleDensity { get => _parameters.GreebleDensity; set { _parameters.GreebleDensity = value; OnPropertyChanged(); Rebuild(); } }
+    public float Encrustation { get => _parameters.Encrustation; set { _parameters.Encrustation = value; OnPropertyChanged(); Rebuild(); } }
     public int TurretCount { get => _parameters.TurretCount; set { _parameters.TurretCount = value; OnPropertyChanged(); Rebuild(); } }
 
     public bool Superstructure { get => _parameters.Superstructure; set { _parameters.Superstructure = value; OnPropertyChanged(); Rebuild(); } }
@@ -321,6 +322,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         p.WingTaper = Drift(p.WingTaper, 0f, 1f);
         p.WingThickness = Drift(p.WingThickness, 0.2f, 3f);
         p.WingPosition = Drift(p.WingPosition, 0.3f, 0.8f);
+
+        // Only when the ship already has some. Drifting it up from zero would put an encrusted
+        // variant beside a plain one and call them the same kind of ship, and it is by far the most
+        // expensive thing in the generator to turn on by accident.
+        if (p.Encrustation > 0f) p.Encrustation = Drift(p.Encrustation, 0.1f, 1f);
         p.CannonSize = Drift(p.CannonSize, 0.2f, 4f);
 
         p.CockpitSize = Drift(p.CockpitSize, 0.15f, 4f);

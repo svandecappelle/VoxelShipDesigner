@@ -58,6 +58,7 @@ public static class ShipParameterLimits
         [nameof(ShipParameters.CockpitSize)] = new(0.15, 4),
 
         [nameof(ShipParameters.GreebleDensity)] = new(0, 1),
+        [nameof(ShipParameters.Encrustation)] = new(0, 1),
         [nameof(ShipParameters.TurretCount)] = new(0, 24),
 
         [nameof(ShipParameters.SuperstructureSize)] = new(0.15, 5),

@@ -216,6 +216,18 @@ public sealed class ShipParameters
     public CockpitStyle CockpitStyle { get; set; } = CockpitStyle.Bubble;
     public float CockpitSize { get; set; } = 1f;
 
+    /// <summary>
+    /// How thickly the whole exposed surface is built over with plates, conduits, recessed panels
+    /// and lit ports. 0 leaves it alone.
+    ///
+    /// Distinct from <see cref="Greebles"/>, which only ever worked on the upper deck: every
+    /// existing detail pass finds its surface by asking what the topmost filled voxel in a column
+    /// is, so a hull's flanks, its underside and its bow were flat by construction. That is
+    /// invisible on a ship read mostly from above and impossible to miss on a cube, whose five other
+    /// faces are just as much in view as its roof.
+    /// </summary>
+    public float Encrustation { get; set; }
+
     public bool Greebles { get; set; } = true;
     public float GreebleDensity { get; set; } = 0.5f;
     public int TurretCount { get; set; } = 4;

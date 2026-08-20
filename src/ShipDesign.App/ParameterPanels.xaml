@@ -446,6 +446,13 @@
             <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="1" Value="{Binding GreebleDensity}" Margin="0,0,0,10" />
 
             <Grid Margin="0,0,0,4">
+                <TextBlock Text="Encroûtement" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding Encrustation, StringFormat='{}{0:P0}'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="1" Value="{Binding Encrustation}" Margin="0,0,0,10"
+                    ToolTip="Bâtit sur toute la surface exposée, dans les six directions — flancs, dessous et proue compris, là où les greebles ne travaillent que sur le pont supérieur. Coûteux : le vaisseau met plusieurs fois plus longtemps à se construire." />
+
+            <Grid Margin="0,0,0,4">
                 <TextBlock Text="Tourelles d'armement" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
                 <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding TurretCount}" />
             </Grid>

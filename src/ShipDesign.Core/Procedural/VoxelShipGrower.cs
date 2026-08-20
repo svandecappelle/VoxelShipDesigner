@@ -2409,6 +2409,225 @@ public static class VoxelShipGrower
         // Stripes run once over the whole ship: the wing band and bow chevron are ship-level
         // markings, not per-hull ones.
         PaintAccentStripes(grid, p, hulls, len, maxHH, detail);
+
+        // And last, the pass that does not care which way a surface faces.
+        EncrustSurface(grid, p, len, detail);
+    }
+
+    /// <summary>
+    /// Builds over every exposed face of the ship, whichever way it points.
+    ///
+    /// Every other detail pass in this file locates its surface with <see cref="TopFilledY"/> -- the
+    /// highest filled voxel in a column -- which is a fast and completely adequate answer for a hull
+    /// read from above, and no answer at all for its flanks, its underside or its bow. Those were
+    /// flat because nothing had ever looked at them. On a cube, where five faces are as visible as
+    /// the sixth, that stops being a shortcut and becomes the whole problem.
+    ///
+    /// So this walks faces rather than columns: every solid voxel with an empty neighbour is a face
+    /// with an outward direction, and features are built along it.
+    ///
+    /// Two properties matter more than the shapes themselves. Every voxel added sits directly on the
+    /// solid voxel that seeded it, so nothing can float and nothing can be swept away as debris. And
+    /// each feature is decided by hashing its own coordinates rather than by drawing from the shared
+    /// generator, so the result does not depend on the order the dictionary happens to enumerate in
+    /// -- which is not a guarantee the language makes.
+    /// </summary>
+    private static void EncrustSurface(VoxelGrid grid, ShipParameters p, int len, int detail)
+    {
+        var amount = Math.Clamp(p.Encrustation, 0f, 1f);
+        if (amount <= 0f) return;
+
+        // The surface as it was before this pass started. Reading the live grid instead would let
+        // the pass build on its own output, and a plate would grow a plate would grow a tower.
+        var solid = new HashSet<(int X, int Y, int Z)>(grid.Voxels.Keys);
+
+        var directions = new (int X, int Y, int Z)[]
+        {
+            (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1),
+        };
+
+        // Roughly one feature per this many exposed faces at full density. Tuned so a face reads as
+        // covered rather than as speckled: much sparser and it looks like damage.
+        var spacing = (int)MathF.Round(14f / MathF.Max(0.05f, amount));
+
+        var seeds = new List<((int X, int Y, int Z) Cell, int Axis, int Sign, uint Hash)>();
+
+        foreach (var cell in solid)
+        {
+            for (var d = 0; d < directions.Length; d++)
+            {
+                var n = directions[d];
+                if (solid.Contains((cell.X + n.X, cell.Y + n.Y, cell.Z + n.Z))) continue;
+
+                var axis = d / 2;
+                var sign = d % 2 == 0 ? 1 : -1;
+
+                // Mirrored in X like every other detail pass, so the two flanks match: the hash
+                // reads the distance from the centreline, not the side of it.
+                var key = Hash((uint)Math.Abs(cell.X), (uint)(cell.Y + 4096), (uint)(cell.Z + 4096),
+                    (uint)(axis == 0 ? 0 : axis * 2 + (sign > 0 ? 1 : 0)), (uint)p.Seed);
+
+                if (key % (uint)spacing != 0) continue;
+                seeds.Add((cell, axis, sign, key));
+            }
+        }
+
+        // Sorted before building. Features overlap, and the last write decides the material, so an
+        // unordered walk would give a different -- though equally valid -- surface each run.
+        seeds.Sort((a, b) =>
+        {
+            var c = a.Cell.Z.CompareTo(b.Cell.Z);
+            if (c != 0) return c;
+            c = a.Cell.Y.CompareTo(b.Cell.Y);
+            if (c != 0) return c;
+            return a.Cell.X.CompareTo(b.Cell.X);
+        });
+
+        var unit = Math.Max(1, detail / 2);
+
+        foreach (var (cell, axis, sign, hash) in seeds)
+            BuildFeature(grid, solid, cell, axis, sign, hash, unit, len);
+    }
+
+    /// <summary>
+    /// One piece of surface machinery, seated on the face that seeded it.
+    ///
+    /// The five kinds are drawn from the reference rather than invented: flat plates, conduits
+    /// running between them, panels sunk behind a raised rim, blocks standing proud, and the small
+    /// lit ports scattered among them. Nothing is carved away -- relief comes from what is added, so
+    /// the pass cannot open a hole through a thin wall or cut a piece of the ship loose.
+    /// </summary>
+    private static void BuildFeature(
+        VoxelGrid grid, HashSet<(int X, int Y, int Z)> solid,
+        (int X, int Y, int Z) origin, int axis, int sign, uint hash, int unit, int len)
+    {
+        // The face's own outward direction and the two axes lying in it.
+        var n = Axis(axis, sign);
+        var u = Axis((axis + 1) % 3, 1);
+        var v = Axis((axis + 2) % 3, 1);
+
+        var kind = hash / 7 % 100;
+        var a = (int)(hash / 11 % 4);
+        var b = (int)(hash / 13 % 4);
+
+        // One feature in eight is laid out several times larger. Without it every plate, block and
+        // panel lands within a voxel or two of the same footprint, and the surface reads as gravel:
+        // busy at arm's length and completely uniform from any distance. The reference's depth comes
+        // from large plates with fine work between them, not from one grain everywhere.
+        //
+        // Footprint only. Scaling the height with it made the big features stand six to twelve
+        // voxels proud, which ate the cube's own edges -- and a cube whose outline is a ragged
+        // fringe has stopped being the shape the detail is supposed to be sitting on.
+        var plan = unit * (hash / 23 % 8 == 0 ? 3 + (int)(hash / 29 % 2) : 1);
+
+        // Only where the neighbouring face points the same way and is also exposed: without this a
+        // plate started near an edge would wrap around the corner and hang off the side.
+        void Place(int du, int dv, int height, VoxelMaterial material)
+        {
+            var seat = (origin.X + u.X * du + v.X * dv,
+                        origin.Y + u.Y * du + v.Y * dv,
+                        origin.Z + u.Z * du + v.Z * dv);
+
+            if (!solid.Contains(seat)) return;
+            if (solid.Contains((seat.Item1 + n.X, seat.Item2 + n.Y, seat.Item3 + n.Z))) return;
+
+            for (var h = 1; h <= height; h++)
+                grid.Set(seat.Item1 + n.X * h, seat.Item2 + n.Y * h, seat.Item3 + n.Z * h, material);
+        }
+
+        switch (kind)
+        {
+            // A flat plate, the commonest thing on the reference and the one that breaks up a plane
+            // with the least material.
+            case < 34:
+            {
+                var w = plan * (2 + a);
+                var l = plan * (2 + b);
+                for (var i = 0; i < w; i++)
+                for (var j = 0; j < l; j++)
+                    Place(i, j, unit, VoxelMaterial.Panel);
+                break;
+            }
+
+            // A conduit: one voxel wide and long enough to read as a run of pipe rather than as a
+            // scratch. Half of them run along u, half along v, so the surface does not comb.
+            case < 58:
+            {
+                var run = plan * (4 + (int)(hash / 17 % 9));
+                var along = hash % 2 == 0;
+                for (var i = 0; i < run; i++)
+                    Place(along ? i : 0, along ? 0 : i, Math.Max(1, unit / 2), VoxelMaterial.HullDark);
+                break;
+            }
+
+            // A panel sunk behind a raised rim. Nothing is dug out -- the rim is built up around a
+            // floor left at the original surface, which reads the same and cannot pierce a wall.
+            case < 76:
+            {
+                var w = plan * (3 + a);
+                var l = plan * (3 + b);
+                for (var i = 0; i < w; i++)
+                for (var j = 0; j < l; j++)
+                {
+                    var onRim = i == 0 || j == 0 || i == w - 1 || j == l - 1;
+                    if (onRim) Place(i, j, unit, VoxelMaterial.Hull);
+                    else Place(i, j, 0, VoxelMaterial.HullDark);
+                }
+                break;
+            }
+
+            // A block standing well proud. These are what give the silhouette its bitten edge from
+            // a distance, so they are deliberately taller than everything else.
+            case < 88:
+            {
+                var w = plan * (1 + a);
+                var l = plan * (1 + b);
+
+                // The one place height varies, and still measured in the small unit: a block reads
+                // as proud at two or three voxels, and everything above that is silhouette damage.
+                var height = unit * (2 + (int)(hash / 19 % 3));
+                for (var i = 0; i < w; i++)
+                for (var j = 0; j < l; j++)
+                    Place(i, j, height, VoxelMaterial.Hull);
+                break;
+            }
+
+            // A lit port, ringed by plating so the light sits in a housing rather than on bare hull.
+            default:
+            {
+                for (var i = -1; i <= 1; i++)
+                for (var j = -1; j <= 1; j++)
+                    if (i != 0 || j != 0) Place(i, j, Math.Max(1, unit / 2), VoxelMaterial.Panel);
+
+                Place(0, 0, Math.Max(1, unit / 2), VoxelMaterial.Glow);
+                break;
+            }
+        }
+
+        _ = len;
+    }
+
+    private static (int X, int Y, int Z) Axis(int axis, int sign) => axis switch
+    {
+        0 => (sign, 0, 0),
+        1 => (0, sign, 0),
+        _ => (0, 0, sign),
+    };
+
+    /// <summary>
+    /// A cheap avalanche hash. Deliberately not <see cref="HashCode"/>: that one is randomised per
+    /// process, so a ship would come out different every launch from the same seed.
+    /// </summary>
+    private static uint Hash(uint a, uint b, uint c, uint d, uint seed)
+    {
+        var h = 2166136261u;
+        foreach (var value in stackalloc uint[] { a, b, c, d, seed })
+        {
+            h ^= value;
+            h *= 16777619u;
+            h ^= h >> 13;
+        }
+        return h;
     }
 
     /// <summary>Dark seams every few slices across the top deck, plus a continuous seam down the
