@@ -1377,6 +1377,18 @@ public static class VoxelShipGrower
         var tiers = Math.Clamp(p.Decks + 2, 3, MaxDecks + 2);
         var tierStep = Math.Max(1, (int)MathF.Round(crown * 0.14f));
 
+        // Two ways for a disc to carry its height, and until now only the first existed. Terracing
+        // walks it up in even steps from the rim to the crown, which is a saucer. A rim band puts it
+        // all at the outer edge and leaves the middle flat, which is a freighter -- and a disc that
+        // simply stops at its edge reads as a plate rather than as a hull.
+        var terracing = Math.Clamp(p.DiscTerracing, 0f, 1f);
+        var rim = Math.Clamp(p.DiscRim, 0f, 1.5f);
+        var rimHeight = (int)MathF.Round(crown * 0.34f * rim);
+
+        // Wide enough to be a band rather than a lip. Measured as a fraction of the radius so it
+        // stays a band at any size.
+        const float rimWidth = 0.13f;
+
         const int ribCount = 12;
         const float ribFraction = 0.34f;
         var ribHeight = Math.Max(1, detail);
@@ -1410,7 +1422,11 @@ public static class VoxelShipGrower
                 // Concentric terraces: quantising the radius is what turns a smooth dome into
                 // stacked annular decks with visible risers between them.
                 var tier = Math.Clamp((int)((1f - r) * tiers), 0, tiers - 1);
-                var raise = tier * tierStep;
+                var raise = (int)MathF.Round(tier * tierStep * terracing);
+
+                // The band, added outside whatever the terracing left. Squared off rather than
+                // faired in: the edge is the point of it.
+                if (rimHeight > 0 && r > 1f - rimWidth) raise += rimHeight;
 
                 // Radial ribs. Measured from the disc centre so they converge properly rather
                 // than running parallel like the fore-and-aft seams of an elongated hull.
@@ -2554,10 +2570,12 @@ public static class VoxelShipGrower
         // out at seven voxels on a hull ninety across -- present, attached, and invisible. What the
         // eye reads is how far the pod stands off the flank, so that is what the number has to be
         // about.
-        var boom = Math.Max(3, (int)MathF.Round(halfWidth * 0.42f * size));
-        var podRadius = Math.Max(2, (int)MathF.Round(boom * 0.5f));
-        var boomRadius = Math.Max(1, podRadius / 2);
-        _ = detail;
+        // Reach and cabin, separately. Tied together, the arm and the cockpit on the end of it
+        // could only ever grow in step, and the long thin tube with a small angular cabin that this
+        // style exists for was not among the shapes that produced.
+        var boom = Math.Max(3, (int)MathF.Round(halfWidth * 0.42f * Math.Max(0.1f, p.CockpitBoom)));
+        var podRadius = Math.Max(2, (int)MathF.Round(detail * 2.4f * size));
+        var boomRadius = Math.Max(1, Math.Max(1, podRadius * 2 / 3));
 
         var y = env.CentreY;
 

@@ -95,6 +95,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             // The wheel controls only apply to an annular hull, so their visibility follows this.
             OnPropertyChanged(nameof(IsWheel));
+            OnPropertyChanged(nameof(IsDiscHull));
             Rebuild();
         }
     }
@@ -193,8 +194,26 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public int EngineCount { get => _parameters.EngineCount; set { _parameters.EngineCount = value; OnPropertyChanged(); Rebuild(); } }
     public EngineStyle EngineStyle { get => _parameters.EngineStyle; set { _parameters.EngineStyle = value; OnPropertyChanged(); Rebuild(); } }
 
-    public CockpitStyle CockpitStyle { get => _parameters.CockpitStyle; set { _parameters.CockpitStyle = value; OnPropertyChanged(); Rebuild(); } }
+    public CockpitStyle CockpitStyle
+    {
+        get => _parameters.CockpitStyle;
+        set
+        {
+            _parameters.CockpitStyle = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsSidePod));
+            Rebuild();
+        }
+    }
     public float CockpitSize { get => _parameters.CockpitSize; set { _parameters.CockpitSize = value; OnPropertyChanged(); Rebuild(); } }
+    public float CockpitBoom { get => _parameters.CockpitBoom; set { _parameters.CockpitBoom = value; OnPropertyChanged(); Rebuild(); } }
+    public float DiscTerracing { get => _parameters.DiscTerracing; set { _parameters.DiscTerracing = value; OnPropertyChanged(); Rebuild(); } }
+    public float DiscRim { get => _parameters.DiscRim; set { _parameters.DiscRim = value; OnPropertyChanged(); Rebuild(); } }
+
+    /// <summary>The disc controls only apply to a disc planform, and the boom only to a side pod;
+    /// both sets of sliders follow.</summary>
+    public bool IsDiscHull => HullShapeProfile.IsDisc(_parameters.HullShape);
+    public bool IsSidePod => _parameters.CockpitStyle == CockpitStyle.SidePod;
 
     public bool Greebles { get => _parameters.Greebles; set { _parameters.Greebles = value; OnPropertyChanged(); Rebuild(); } }
     public float GreebleDensity { get => _parameters.GreebleDensity; set { _parameters.GreebleDensity = value; OnPropertyChanged(); Rebuild(); } }
@@ -418,6 +437,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         p.PylonChord = Drift(p.PylonChord, 0.2f, 6f);
 
         p.GreebleDensity = Drift(p.GreebleDensity, 0f, 1f);
+        p.DiscTerracing = Drift(p.DiscTerracing, 0f, 1f);
+        p.DiscRim = Drift(p.DiscRim, 0f, 1.5f);
+        p.CockpitBoom = Drift(p.CockpitBoom, 0.2f, 4f);
         p.WheelHubSize = Drift(p.WheelHubSize, 0.2f, 3f);
 
         // Counts move by at most one. A fighter that grew from two engines to six would no longer

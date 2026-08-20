@@ -347,6 +347,12 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.KeelFlatness = 0.2f;
                 p.Decks = 4;
 
+                // Flat across its span with the relief pushed out to a continuous rim, which is the
+                // opposite of a saucer's even staircase and the reason the dorsal read as a field of
+                // plates with no hierarchy.
+                p.DiscTerracing = 0.15f;
+                p.DiscRim = 0.9f;
+
                 p.WingStyle = WingStyle.None;
 
                 // One wide slot rather than a row of bells.
@@ -354,9 +360,10 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.EngineStyle = EngineStyle.Bank;
 
                 // The reason this ship needed anything new: a bridge slung out on one side, which
-                // no amount of mirrored geometry can express.
+                // no amount of mirrored geometry can express. Long arm, small cabin.
                 p.CockpitStyle = CockpitStyle.SidePod;
-                p.CockpitSize = 1.2f;
+                p.CockpitBoom = 1.5f;
+                p.CockpitSize = 0.8f;
 
                 p.Superstructure = false;
                 p.DorsalSpine = false;
@@ -365,7 +372,11 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
 
                 // The two quad turrets, above and below the disc.
                 p.TurretCount = 2;
-                p.GreebleDensity = 0.85f;
+
+                // Low, and not to save voxels. The rim, the radial ribs and the hub are the ship's
+                // organisation, and greebles at the density a freighter would otherwise take bury
+                // all three under an even field of clutter.
+                p.GreebleDensity = 0.3f;
             }),
 
         Of(StarWars, "Chasseur TIE",

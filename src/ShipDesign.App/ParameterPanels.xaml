@@ -34,6 +34,22 @@
             </ListBox>
 
             <!-- Une coque annulaire est un tore tant que rien ne traverse le trou. -->
+            <StackPanel Visibility="{Binding IsDiscHull, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid Margin="0,0,0,4">
+                    <TextBlock Text="Jante" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding DiscRim, StringFormat='{}{0:0.00}×'}" />
+                </Grid>
+                <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="1.5" Value="{Binding DiscRim}" Margin="0,0,0,10"
+                        ToolTip="Une bande surélevée tout autour du bord. Un disque qui s'arrête net se lit comme une plaque ; avec une jante, comme une coque qui a un bord." />
+
+                <Grid Margin="0,0,0,4">
+                    <TextBlock Text="Terrasses concentriques" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding DiscTerracing, StringFormat='{}{0:P0}'}" />
+                </Grid>
+                <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="1" Value="{Binding DiscTerracing}" Margin="0,0,0,10"
+                        ToolTip="À fond, le disque monte en marches régulières du bord vers le centre : c'est une soucoupe. À zéro il reste plat, et tout le relief passe dans la jante et le moyeu." />
+            </StackPanel>
+
             <StackPanel Visibility="{Binding IsWheel, Converter={StaticResource BooleanToVisibilityConverter}}"
                         Margin="0,0,0,10">
                 <Grid Margin="0,0,0,4">
@@ -335,7 +351,15 @@
                 <TextBlock Text="Taille" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
                 <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding CockpitSize, StringFormat='{}{0:0.0}×'}" />
             </Grid>
-            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.15" Maximum="4" Value="{Binding CockpitSize}" />
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.15" Maximum="4" Value="{Binding CockpitSize}" Margin="0,0,0,10" />
+
+            <Grid Margin="0,0,0,4" Visibility="{Binding IsSidePod, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="Longueur du bras" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding CockpitBoom, StringFormat='{}{0:0.0}×'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="4" Value="{Binding CockpitBoom}"
+                    Visibility="{Binding IsSidePod, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    ToolTip="De combien la nacelle latérale déborde du flanc, indépendamment de la taille de la cabine au bout." />
         </StackPanel>
     </DataTemplate>
 

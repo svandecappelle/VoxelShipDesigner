@@ -58,6 +58,10 @@ public static class ShipParameterLimits
         [nameof(ShipParameters.EngineCount)] = new(0, 10),
 
         [nameof(ShipParameters.CockpitSize)] = new(0.15, 4),
+        [nameof(ShipParameters.CockpitBoom)] = new(0.2, 4),
+
+        [nameof(ShipParameters.DiscTerracing)] = new(0, 1),
+        [nameof(ShipParameters.DiscRim)] = new(0, 1.5),
 
         [nameof(ShipParameters.GreebleDensity)] = new(0, 1),
         [nameof(ShipParameters.Encrustation)] = new(0, 1),

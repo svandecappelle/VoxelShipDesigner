@@ -98,6 +98,22 @@ qui équarrit le tableau que le banc de tuyères doit traverser.
 
 ![Faucon millénaire](docs/images/12-falcon.png)
 
+Restait le dessus, et là encore ce n'était pas un réglage mal choisi : un disque **n'avait qu'un seul
+profil**, celui qui monte en marches régulières du bord vers le sommet. C'est une soucoupe Starfleet.
+Le disque d'un cargo est l'inverse — plat sur presque toute sa portée, avec le relief poussé vers
+une **jante** au bord et un moyeu au centre. `Terrasses concentriques` dose l'escalier, `Jante` pose
+la bande, et les deux ensemble font passer le dessus d'un champ de plaques sans hiérarchie à quelque
+chose d'organisé : jante, nervures radiales, moyeu.
+
+La densité de greebles suit la même logique et descend à 0,3. Ce n'est pas une économie de voxels :
+la jante, les nervures et le moyeu **sont** l'organisation du vaisseau, et des greebles à la densité
+qu'un cargo prendrait autrement les enterrent sous une couche uniforme de bric-à-brac.
+
+Enfin `Longueur du bras` sépare la portée de la nacelle latérale de la taille de la cabine au bout —
+la même coupure que pour les canons et pour la même raison : un seul bouton ne pouvait donner qu'un
+moignon à petite cabine ou un long bras à cabine énorme, jamais le tube long et fin à petite cabine
+anguleuse que porte le vaisseau pour lequel le style existe.
+
 Le **banc** de tuyères, lui, est un style de moteur et non une variante cosmétique : il n'a pas de
 nombre. Des tuyères rondes se lisent comme des moteurs parce qu'on voit qu'il y en a plusieurs ; un
 banc se lit comme un seul parce qu'il traverse la coque, et lui donner un compte décrirait quelque

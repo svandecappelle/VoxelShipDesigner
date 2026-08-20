@@ -238,6 +238,16 @@ public sealed class ShipParameters
     public float CockpitSize { get; set; } = 1f;
 
     /// <summary>
+    /// Reach of a <see cref="CockpitStyle.SidePod"/> boom, independent of the pod on the end of it.
+    ///
+    /// The same split the cannons needed and for the same reason: one knob that grew the arm and the
+    /// cockpit together could give a short stub with a small cabin or a long arm with an enormous
+    /// one, and never the long thin tube with a small angular cabin that the ship it exists for
+    /// actually carries.
+    /// </summary>
+    public float CockpitBoom { get; set; } = 1f;
+
+    /// <summary>
     /// How thickly the whole exposed surface is built over with plates, conduits, recessed panels
     /// and lit ports. 0 leaves it alone.
     ///
@@ -248,6 +258,25 @@ public sealed class ShipParameters
     /// faces are just as much in view as its roof.
     /// </summary>
     public float Encrustation { get; set; }
+
+    /// <summary>
+    /// How much of a disc hull's concentric staircase is applied. Ignored by every other planform.
+    ///
+    /// A disc rising in even steps from rim to crown is a Starfleet saucer, and it was the only
+    /// profile available. A freighter's disc is the opposite: flat across most of its span, with the
+    /// relief pushed out to a rim and in to a hub. At 0 the terracing goes and what is left is that
+    /// flat field.
+    /// </summary>
+    public float DiscTerracing { get; set; } = 1f;
+
+    /// <summary>
+    /// A raised band around a disc's outer edge, as a fraction of the hull's crown height.
+    ///
+    /// The single most recognisable thing about a disc that is not a saucer: a continuous rim reads
+    /// as a hull with an edge, where a disc that simply stops reads as a plate. Zero by default, so
+    /// every disc built before this existed is unchanged.
+    /// </summary>
+    public float DiscRim { get; set; }
 
     public bool Greebles { get; set; } = true;
     public float GreebleDensity { get; set; } = 0.5f;
