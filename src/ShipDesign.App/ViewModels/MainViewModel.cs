@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -69,15 +70,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>Swatches taken from the reference voxel-ship art style: a cool greyscale ramp for
     /// hull and plating, deep blue for markings, warm amber/gold for lit ports, and cyan for
     /// exhaust. Ordered light-to-dark then warm-to-cool so the row reads as a coherent palette.</summary>
-    public IReadOnlyList<Color> PresetColors { get; } = new[]
-    {
-        Color.FromRgb(0xE4, 0xE9, 0xEC), Color.FromRgb(0xD2, 0xD9, 0xDE),
-        Color.FromRgb(0x9B, 0xA6, 0xAE), Color.FromRgb(0x6E, 0x7B, 0x86),
-        Color.FromRgb(0x4A, 0x55, 0x60), Color.FromRgb(0x22, 0x30, 0x3D),
-        Color.FromRgb(0x2F, 0x66, 0xAD), Color.FromRgb(0x1B, 0x41, 0x74),
-        Color.FromRgb(0xE8, 0x9A, 0x3C), Color.FromRgb(0xF5, 0xC5, 0x42),
-        Color.FromRgb(0x62, 0xD0, 0xFA), Color.FromRgb(0x2B, 0x9E, 0xD6),
-    };
+    /// <summary>
+    /// The swatches offered under each of the four colours, each list drawn for the question above
+    /// it. One shared list served all four before, so three quarters of every row was noise: a
+    /// near-black is a canopy tint and never plating, a vivid cyan is an exhaust and never a hull,
+    /// and the list had no green and no red in it at all.
+    /// </summary>
+    public IReadOnlyList<Color> HullSwatches { get; } = ShipPalette.Hull.Select(ToWpf).ToArray();
+    public IReadOnlyList<Color> AccentSwatches { get; } = ShipPalette.Accent.Select(ToWpf).ToArray();
+    public IReadOnlyList<Color> EngineGlowSwatches { get; } = ShipPalette.EngineGlow.Select(ToWpf).ToArray();
+    public IReadOnlyList<Color> CockpitTintSwatches { get; } = ShipPalette.CockpitTint.Select(ToWpf).ToArray();
+
+    /// <summary>Complete schemes, applied in one click. The counterpart of a silhouette, which
+    /// deliberately leaves the four colours alone.</summary>
+    public IReadOnlyList<ShipLivery> Liveries { get; } = ShipLivery.All;
 
     public HullClass HullClass { get => _parameters.HullClass; set { _parameters.HullClass = value; OnPropertyChanged(); Rebuild(); } }
     public HullShape HullShape
@@ -202,6 +208,55 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public Color EngineGlowColor { get => ToWpf(_parameters.EngineGlowColor); set { _parameters.EngineGlowColor = ToShip(value); OnPropertyChanged(); Rebuild(); } }
     public Color CockpitTintColor { get => ToWpf(_parameters.CockpitTintColor); set { _parameters.CockpitTintColor = ToShip(value); OnPropertyChanged(); Rebuild(); } }
 
+    /// <summary>
+    /// The same four colours as text, so any colour at all is reachable rather than only the twenty
+    /// on offer -- and in the same #RRGGBB the design file is written in, so a livery can be copied
+    /// between the two by hand.
+    ///
+    /// Unparseable text is ignored rather than rejected: the box is edited a character at a time,
+    /// and "#2F6" on the way to "#2F66AD" is not an error, it is halfway through one.
+    /// </summary>
+    public string HullColorHex
+    {
+        get => Hex(HullColor);
+        set { if (TryHex(value, out var c)) HullColor = c; OnPropertyChanged(); }
+    }
+
+    public string AccentColorHex
+    {
+        get => Hex(AccentColor);
+        set { if (TryHex(value, out var c)) AccentColor = c; OnPropertyChanged(); }
+    }
+
+    public string EngineGlowColorHex
+    {
+        get => Hex(EngineGlowColor);
+        set { if (TryHex(value, out var c)) EngineGlowColor = c; OnPropertyChanged(); }
+    }
+
+    public string CockpitTintColorHex
+    {
+        get => Hex(CockpitTintColor);
+        set { if (TryHex(value, out var c)) CockpitTintColor = c; OnPropertyChanged(); }
+    }
+
+    private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
+    private static bool TryHex(string? text, out Color colour)
+    {
+        colour = default;
+        var hex = (text ?? string.Empty).Trim().TrimStart('#');
+        if (hex.Length != 6) return false;
+
+        if (!byte.TryParse(hex.AsSpan(0, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var r) ||
+            !byte.TryParse(hex.AsSpan(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var g) ||
+            !byte.TryParse(hex.AsSpan(4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var b))
+            return false;
+
+        colour = Color.FromRgb(r, g, b);
+        return true;
+    }
+
     public Model3D? ShipModel { get => _shipModel; private set { _shipModel = value; OnPropertyChanged(); } }
 
     /// <summary>Where each family of settings attaches to the ship on screen, in voxel coordinates.
@@ -225,6 +280,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand SetAccentColorCommand { get; }
     public ICommand SetEngineGlowColorCommand { get; }
     public ICommand SetCockpitTintColorCommand { get; }
+    public ICommand ApplyLiveryCommand { get; }
     public ICommand ExportCommand { get; }
     public ICommand SaveDesignCommand { get; }
     public ICommand OpenDesignCommand { get; }
@@ -242,6 +298,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         SetAccentColorCommand = new RelayCommand(c => AccentColor = (Color)c!);
         SetEngineGlowColorCommand = new RelayCommand(c => EngineGlowColor = (Color)c!);
         SetCockpitTintColorCommand = new RelayCommand(c => CockpitTintColor = (Color)c!);
+        ApplyLiveryCommand = new RelayCommand(l => ApplyLivery((ShipLivery)l!));
         ExportCommand = new RelayCommand(_ => Export(), _ => _currentModel is not null);
 
         // Always available, unlike the .glb export: a design is the parameters, which exist from
@@ -480,13 +537,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         _parameters.Seed = _random.Next(1000, 9999);
-        // Ranges keep a random ship inside the reference art style rather than letting it land on
-        // any hue at any lightness: a pale desaturated hull, a saturated mid-dark accent that
-        // still reads as a marking, a bright exhaust, and near-black canopy glass.
-        _parameters.HullColor = ShipColor.RandomHsl(_random, 4, 18, 72, 90);
-        _parameters.AccentColor = ShipColor.RandomHsl(_random, 45, 75, 32, 52);
-        _parameters.EngineGlowColor = ShipColor.RandomHsl(_random, 60, 95, 58, 76);
-        _parameters.CockpitTintColor = ShipColor.RandomHsl(_random, 15, 40, 12, 24);
+        // Half the time one of the named schemes, half the time a fresh draw.
+        //
+        // The ranges below keep a random ship inside the reference art style, which is what they
+        // are for and equally their limit: they can produce a pale hull with a mid-dark marking and
+        // never a Borg green, a rusted ochre or a stealth black. Pulling a whole livery some of the
+        // time widens the fleet without loosening the ranges into ships that no longer match.
+        if (_random.NextDouble() < 0.5)
+        {
+            ShipLivery.All[_random.Next(ShipLivery.All.Count)].ApplyTo(_parameters);
+        }
+        else
+        {
+            _parameters.HullColor = ShipColor.RandomHsl(_random, 4, 18, 72, 90);
+            _parameters.AccentColor = ShipColor.RandomHsl(_random, 45, 75, 32, 52);
+            _parameters.EngineGlowColor = ShipColor.RandomHsl(_random, 60, 95, 58, 76);
+            _parameters.CockpitTintColor = ShipColor.RandomHsl(_random, 15, 40, 12, 24);
+        }
 
         SeedText = _parameters.Seed.ToString();
         OnPropertyChanged(string.Empty); // refresh every bound property at once
@@ -695,6 +762,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
             : $"Design « {loaded.Document.Designation ?? name} » chargé avec " +
               $"{loaded.Warnings.Count} réserve(s) : {string.Join(" ", loaded.Warnings)}";
 
+        Rebuild();
+    }
+
+    /// <summary>Paints the ship and changes nothing else. Refreshes the whole panel rather than
+    /// four properties, since the hex boxes mirror the swatches and both have to follow.</summary>
+    private void ApplyLivery(ShipLivery livery)
+    {
+        livery.ApplyTo(_parameters);
+        OnPropertyChanged(string.Empty);
+        StatusText = $"Livrée « {livery.Name} » appliquée — {livery.Summary}.";
         Rebuild();
     }
 

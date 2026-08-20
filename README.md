@@ -21,6 +21,7 @@ ces valeurs et par une graine.
 - [Planche de présentation](#planche-de-présentation)
 - [Détail : les canons en bout d'aile](#détail--les-canons-en-bout-daile)
 - [Enregistrer et rouvrir un design](#enregistrer-et-rouvrir-un-design)
+- [Livrées](#livrées)
 - [Exporter vers Unity](#exporter-vers-unity)
 - [Utiliser le générateur sans l'interface](#utiliser-le-générateur-sans-linterface)
 - [Architecture](#architecture)
@@ -230,6 +231,31 @@ faute est à l'utilisateur de l'éviter, pas au générateur de l'interdire.
 
 *À gauche gros et court, au milieu le réglage klingon, à droite très long et fin — mêmes ailes dans
 les trois cas.*
+
+## Livrées
+
+Une silhouette ne repeint jamais le vaisseau : la graine et les quatre couleurs appartiennent à
+l'utilisateur, et un bouton qui referait la coque **et** la peinture serait un bouton de remise à
+zéro sous un autre nom. Restait le manque symétrique — choisir les quatre couleurs d'un vaisseau
+klingon une pastille à la fois, dans une palette qui n'avait ni vert ni rouge.
+
+Le panneau **LIVRÉE** offre donc dix schémas complets en un clic, chaque vignette montrant ses
+quatre couleurs à la fois : la coque en fond, l'accent en bande, la verrière en coin sombre et la
+tuyère en point lumineux.
+
+![Livrées](docs/images/10-liveries.png)
+
+Sous les schémas, chaque canal a désormais **sa propre palette**. Une seule liste servait les
+quatre, si bien que trois quarts de chaque rangée n'avaient aucun sens à cet endroit : un presque
+noir est une teinte de verrière et jamais un blindage, un cyan vif est une tuyère et jamais une
+coque. Et sous chaque palette, un champ **hexadécimal** — le même `#RRGGBB` que dans un fichier de
+design, donc une livrée se copie à la main entre les deux.
+
+Trois propriétés d'une livrée ne sont pas affaire de goût et sont vérifiées : la verrière doit être
+nettement plus sombre que la coque, sans quoi elle se lit comme un trou ; la tuyère ne doit pas être
+noire, sinon elle ne passe pas pour une lampe même en émettant ; et l'accent ne doit pas être
+exactement la couleur de la coque, sinon le marquage n'existe pas. Le contraste, lui, est mesuré et
+rapporté sans être jugé : le cube borg et le vaisseau furtif sont monochromes exprès.
 
 ## Enregistrer et rouvrir un design
 

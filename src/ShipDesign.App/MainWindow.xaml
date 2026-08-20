@@ -173,8 +173,26 @@
                         <Expander Style="{StaticResource AccordionStyle}" Header="LIVRÉE" IsExpanded="False">
                             <StackPanel>
 
+                                <!-- Whole schemes first. A silhouette deliberately leaves the four
+                                     colours alone, which left picking a Klingon green one swatch at
+                                     a time out of a palette that was mostly greys and blues. -->
+                                <TextBlock Text="Schémas" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
+                                <ItemsControl ItemsSource="{Binding Liveries}" Margin="0,0,0,12">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource LiverySwatchStyle}"
+                                                    Command="{Binding DataContext.ApplyLiveryCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="{Binding Summary}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
                                 <TextBlock Text="Coque" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
-                                <ItemsControl ItemsSource="{Binding PresetColors}" Margin="0,0,0,10">
+                                <ItemsControl ItemsSource="{Binding HullSwatches}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
@@ -186,9 +204,12 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBox Style="{StaticResource ThemedTextBoxStyle}" Margin="0,2,0,12"
+                                         Text="{Binding HullColorHex, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Code hexadécimal, le même que dans un fichier de design : n'importe quelle couleur, pas seulement celles proposées." />
 
                                 <TextBlock Text="Accent / plaques" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
-                                <ItemsControl ItemsSource="{Binding PresetColors}" Margin="0,0,0,10">
+                                <ItemsControl ItemsSource="{Binding AccentSwatches}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
@@ -200,9 +221,12 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBox Style="{StaticResource ThemedTextBoxStyle}" Margin="0,2,0,12"
+                                         Text="{Binding AccentColorHex, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Code hexadécimal du marquage." />
 
                                 <TextBlock Text="Lueur réacteurs" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
-                                <ItemsControl ItemsSource="{Binding PresetColors}" Margin="0,0,0,10">
+                                <ItemsControl ItemsSource="{Binding EngineGlowSwatches}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
@@ -214,9 +238,12 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBox Style="{StaticResource ThemedTextBoxStyle}" Margin="0,2,0,12"
+                                         Text="{Binding EngineGlowColorHex, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Code hexadécimal. Ces voxels émettent réellement de la lumière dans le rendu physique : une teinte sombre ne se lit pas comme une lampe." />
 
                                 <TextBlock Text="Teinte verrière" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
-                                <ItemsControl ItemsSource="{Binding PresetColors}">
+                                <ItemsControl ItemsSource="{Binding CockpitTintSwatches}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
@@ -228,6 +255,9 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBox Style="{StaticResource ThemedTextBoxStyle}" Margin="0,2,0,12"
+                                         Text="{Binding CockpitTintColorHex, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Code hexadécimal de la verrière. Presque noir : une verrière claire est un trou dans la coque." />
                             </StackPanel>
                         </Expander>
 
