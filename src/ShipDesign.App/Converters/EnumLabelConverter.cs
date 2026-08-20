@@ -26,9 +26,11 @@ public sealed class EnumLabelConverter : IValueConverter
 
         [EngineStyle.Standard] = "Standard",
         [EngineStyle.Ring] = "Anneau",
+        [EngineStyle.Bank] = "Banc",
 
         [CockpitStyle.Bubble] = "Bulle",
         [CockpitStyle.FlatCanopy] = "Verrière",
+        [CockpitStyle.SidePod] = "Nacelle latérale",
         [CockpitStyle.None] = "Aucun",
 
         [HullShape.Dart] = "Dard",

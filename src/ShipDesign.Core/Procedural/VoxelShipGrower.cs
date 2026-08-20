@@ -2388,6 +2388,46 @@ public static class VoxelShipGrower
     /// <summary>Engine block: recessed dark housings at the stern with a stepped, shrinking
     /// exhaust plume behind each one. The plume extends past the hull so the glow is visible in
     /// silhouette rather than buried inside the tail.</summary>
+    /// <summary>
+    /// One wide glowing slot across the stern, recessed behind a dark lip.
+    ///
+    /// The lip is what makes it a slot rather than a stripe: without something standing proud of the
+    /// glow there is no shadow on it, and a flat emissive band painted on the transom reads as
+    /// marking rather than as an aperture.
+    /// </summary>
+    private static void GrowEngineBank(VoxelGrid grid, HullColumn hull, int len, int maxHH)
+    {
+        var env = hull.Envelope;
+        var tailZ = env.LastZ;
+        if (tailZ < 1 || tailZ >= len) return;
+
+        var detail = DetailUnit(len);
+
+        // Deep enough to be a mouth rather than a stripe. Measured at two slices the slot was a
+        // painted line on the transom, visible only from directly astern.
+        var depth = Math.Max(3, detail * 4);
+        var halfHeight = Math.Max(1, (int)MathF.Round(maxHH * 0.28f));
+
+        for (var dz = 0; dz < depth; dz++)
+        {
+            var z = tailZ - dz;
+            if (z < 1) break;
+
+            // The slot narrows as it goes in, so the aperture has a visible mouth.
+            var inset = (int)MathF.Round(HalfWidthOf(hull, z) * (0.14f + dz * 0.03f));
+            var hw = Math.Max(1, HalfWidthOf(hull, z) - inset);
+
+            for (var dx = -hw; dx <= hw; dx++)
+            for (var dy = -halfHeight - 1; dy <= halfHeight + 1; dy++)
+            {
+                // A dark lip all round the opening, glow inside it.
+                var onLip = Math.Abs(dy) > halfHeight || Math.Abs(dx) > hw - 1;
+                grid.SetMirrored(hull.XOffset + dx, env.CentreY + dy, z,
+                    onLip ? VoxelMaterial.HullDark : VoxelMaterial.Glow);
+            }
+        }
+    }
+
     private static void GrowEngines(VoxelGrid grid, ShipParameters p, IReadOnlyList<HullColumn> hulls, int len, int maxHH)
     {
         // Every hull gets its own engine block: an outrigger trailing no exhaust reads as dead
@@ -2404,6 +2444,15 @@ public static class VoxelShipGrower
         if (p.EngineCount <= 0) return;
 
         var env = hull.Envelope;
+
+        // A bank has no count: it spans the hull, and a number would describe something that is not
+        // there. Round bells read as engines because you can see there are several; this one reads
+        // as one engine because it is one.
+        if (p.EngineStyle == EngineStyle.Bank)
+        {
+            GrowEngineBank(grid, hull, len, maxHH);
+            return;
+        }
 
         // This hull's own stern, not the ship's. A saucer stops short of the stern, and its engines
         // belong at its trailing edge -- which is exactly where Starfleet puts impulse engines.
@@ -2476,8 +2525,88 @@ public static class VoxelShipGrower
 
     /// <summary>Sets a canopy into the nose deck: the glass sits inside a darker frame, which is
     /// what makes it read as a cockpit rather than as a colored patch on the plating.</summary>
+    /// <summary>
+    /// A cockpit carried out on a boom from the starboard flank.
+    ///
+    /// The one thing in this file written to a single side. Everything else goes through
+    /// <see cref="VoxelGrid.SetMirrored"/>, which is the right default and also the reason a whole
+    /// family of hulls was unreachable: a freighter with its bridge slung out on one side is not a
+    /// symmetric ship with an error in it.
+    ///
+    /// Built outward from the hull's real flank rather than from the envelope's nominal half-width:
+    /// on a hull with a hollow bow the two are different, and a boom starting at the nominal edge
+    /// begins in mid-air. Walking out from inside the material guarantees it is attached.
+    /// </summary>
+    private static void GrowSideCockpit(VoxelGrid grid, ShipParameters p, HullColumn hull, int len)
+    {
+        var size = Math.Max(0.1f, p.CockpitSize);
+        var detail = DetailUnit(len);
+        var env = hull.Envelope;
+
+        // Forward of the middle, where a bridge with anything to look at goes.
+        var centreZ = env.SliceAt(0.36f);
+        if (centreZ < 0 || centreZ >= len) return;
+
+        var halfWidth = Math.Max(1, HalfWidthOf(hull, centreZ));
+        var flank = hull.XOffset + halfWidth;
+
+        // Measured against the hull's own beam, not the ship's length. Taken from the length it came
+        // out at seven voxels on a hull ninety across -- present, attached, and invisible. What the
+        // eye reads is how far the pod stands off the flank, so that is what the number has to be
+        // about.
+        var boom = Math.Max(3, (int)MathF.Round(halfWidth * 0.42f * size));
+        var podRadius = Math.Max(2, (int)MathF.Round(boom * 0.5f));
+        var boomRadius = Math.Max(1, podRadius / 2);
+        _ = detail;
+
+        var y = env.CentreY;
+
+        // The boom rakes forward as it goes out. A bridge looks where the ship is going, so one
+        // carried straight out to the side reads as a docking arm with a lamp on the end.
+        const float rake = 0.55f;
+
+        // Started a little inside the hull so it is fused to it rather than merely touching -- a
+        // shared face is not a shared voxel, and the flood fill that decides whether the ship is one
+        // piece walks voxels.
+        for (var dx = -2; dx <= boom; dx++)
+        for (var dy = -boomRadius; dy <= boomRadius; dy++)
+        for (var dz = -boomRadius; dz <= boomRadius; dz++)
+        {
+            var z = centreZ + dz - (int)MathF.Round(rake * Math.Max(0, dx));
+            if (z < 0 || z >= len) continue;
+            grid.Set(flank + dx, y + dy, z, VoxelMaterial.Hull);
+        }
+
+        // The pod, and its glazing facing forward. Round in plan and flattened in section, which is
+        // what separates a cockpit from a fuel tank on the end of the same boom.
+        var podX = flank + boom;
+        var podZ = centreZ - (int)MathF.Round(rake * boom);
+        for (var dx = -podRadius; dx <= podRadius; dx++)
+        for (var dy = -podRadius; dy <= podRadius; dy++)
+        for (var dz = -podRadius - 1; dz <= podRadius + 1; dz++)
+        {
+            if (dx * dx + dz * dz > podRadius * podRadius + podRadius) continue;
+            if (Math.Abs(dy) > Math.Max(1, podRadius * 2 / 3)) continue;
+
+            var z = podZ + dz;
+            if (z < 0 || z >= len) continue;
+
+            // The forward third is glass, the rest is housing.
+            var glazed = dz < -podRadius / 3 && Math.Abs(dy) <= Math.Max(1, podRadius / 3);
+            grid.Set(podX + dx, y + dy, z, glazed ? VoxelMaterial.Cockpit : VoxelMaterial.Hull);
+        }
+    }
+
     private static void CarveCockpit(VoxelGrid grid, ShipParameters p, HullClassPreset preset, HullColumn primary, int len)
     {
+        // The side pod is grown rather than carved: it is a structure hanging off the hull, not a
+        // window cut into it, so it has nothing to do with the pass below.
+        if (p.CockpitStyle == CockpitStyle.SidePod)
+        {
+            GrowSideCockpit(grid, p, primary, len);
+            return;
+        }
+
         var size = Math.Max(0.1f, p.CockpitSize);
         var centerZ = primary.Envelope.SliceAt(preset.NoseFraction * 1.15f);
         var halfLength = Math.Max(2, (int)MathF.Round(len * 0.07f * size));

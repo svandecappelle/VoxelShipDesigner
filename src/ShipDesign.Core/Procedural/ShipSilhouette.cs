@@ -326,6 +326,46 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.GreebleDensity = 0.3f;
             }),
 
+        Of(StarWars, "Faucon millénaire",
+            "Disque cargo à mandibules avant, cockpit déporté sur un bras à tribord, banc de tuyères en poupe",
+            p =>
+            {
+                p.HullClass = HullClass.Freighter;
+                p.HullArrangement = HullArrangement.Parallel;
+                p.HullCount = 1;
+
+                // The mandibles are the planform, not an attachment. A fork's hollow bow closes at
+                // mid-length by construction, which is exactly the slot between them -- and at a
+                // beam wider than the ship is long the plan comes out round rather than elongated.
+                p.HullShape = HullShape.Fork;
+                p.Length = 12f;
+                p.Beam = 11f;
+                p.Depth = 2.2f;
+                p.Taper = 0.3f;
+                p.KeelFlatness = 0.25f;
+                p.Decks = 3;
+
+                p.WingStyle = WingStyle.None;
+
+                // One wide slot rather than a row of bells.
+                p.EngineCount = 1;
+                p.EngineStyle = EngineStyle.Bank;
+
+                // The reason this ship needed anything new: a bridge slung out on one side, which
+                // no amount of mirrored geometry can express.
+                p.CockpitStyle = CockpitStyle.SidePod;
+                p.CockpitSize = 1.2f;
+
+                p.Superstructure = false;
+                p.DorsalSpine = false;
+                p.Nacelles = false;
+                p.Deflector = false;
+
+                // The two quad turrets, above and below the disc.
+                p.TurretCount = 2;
+                p.GreebleDensity = 0.85f;
+            }),
+
         Of(StarWars, "Chasseur TIE",
             "Bille de cockpit entre deux panneaux hexagonaux dressés de chant",
             p =>

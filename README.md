@@ -77,6 +77,25 @@ de proie**, klingon et romulien.
 
 ![Silhouettes Star Trek](docs/images/08-star-trek.png)
 
+Le **Faucon millénaire** a demandé la première chose du générateur qui ne soit pas symétrique. Tout
+le reste s'écrit une fois et se recopie en miroir — c'est la bonne valeur par défaut, un vaisseau
+avec une seule aile est une faute et non un dessin — mais ça rendait toute une famille de coques
+inatteignable, dont le cargo le plus connu du genre. `CockpitStyle.Nacelle latérale` bâtit une
+passerelle au bout d'un bras, sur le seul flanc tribord et par convention, pour qu'un design reste
+reproductible au lieu de dépendre du côté que le code aurait tiré.
+
+Le reste ne coûtait rien de neuf : les **mandibules sont la planforme**, pas une pièce rapportée. La
+proue creuse d'une `Fourche` se referme à mi-longueur par construction — c'est exactement la fente
+entre elles — et à un maître-bau plus large que le vaisseau n'est long, le plan sort rond plutôt
+qu'allongé.
+
+![Faucon millénaire](docs/images/12-falcon.png)
+
+Le **banc** de tuyères, lui, est un style de moteur et non une variante cosmétique : il n'a pas de
+nombre. Des tuyères rondes se lisent comme des moteurs parce qu'on voit qu'il y en a plusieurs ; un
+banc se lit comme un seul parce qu'il traverse la coque, et lui donner un compte décrirait quelque
+chose qui n'est pas là.
+
 Les deux TIE ont demandé une planforme d'aile à part, `Panneaux`. Toutes les autres bâtissent une
 surface sur laquelle le vaisseau vole, couchée dans l'horizontale ou près d'elle. Celle-ci est un
 **mur** : les plaques sont verticales, tenues à distance de la coque par de courtes entretoises, et
@@ -149,6 +168,7 @@ constructions doivent donner le même cube, et c'est vérifié.
 | Star Wars | Chasseur X | Fuselage court, quatre ailerons en croix, canons en bout d'aile |
 | Star Wars | Chasseur TIE | Bille de cockpit entre deux panneaux hexagonaux dressés de chant |
 | Star Wars | Intercepteur TIE | Même bille, panneaux en dague inclinés vers l'avant |
+| Star Wars | Faucon millénaire | Disque cargo à mandibules, cockpit déporté à tribord, banc de tuyères |
 | Archétypes | Chasseur | Coque fine, ailes en flèche, verrière bulle |
 | Archétypes | Cargo lourd | Corps cubique, tourelle massive, mât d'antenne |
 | Archétypes | Catamaran | Deux coques parallèles reliées par des entretoises |
