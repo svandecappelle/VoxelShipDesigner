@@ -1801,15 +1801,20 @@ public static class VoxelShipGrower
         VoxelGrid grid, ShipParameters p, IReadOnlyList<(int X, int Y, int Z)> tips, int len)
     {
         var detail = DetailUnit(len);
-        var scale = Math.Max(0.1f, p.CannonSize);
+        var calibre = Math.Max(0.1f, p.CannonSize);
+        var reach = Math.Max(0.1f, p.CannonLength);
 
-        var radius = Math.Max(1, (int)MathF.Round(detail * 1.15f * scale));
-        var barrel = Math.Max(5, (int)MathF.Round(len * 0.13f * scale));
+        var radius = Math.Max(1, (int)MathF.Round(detail * 1.15f * calibre));
+        var barrel = Math.Max(5, (int)MathF.Round(len * 0.13f * reach));
 
         // Mostly ahead of the wing, with a short stub behind it. The stub is what makes the gun read
         // as mounted through the tip rather than glued to its leading edge, and it doubles the
         // contact with the wing.
-        var aft = Math.Max(2, barrel / 4);
+        //
+        // Measured from the bore rather than from the barrel now that the two are separate. It is a
+        // mounting, not part of the reach: tying it to the length would have a gun three times as
+        // long grow three times as much of itself out of the back of its own wing.
+        var aft = Math.Max(2, radius * 2);
 
         // Every barrel on the ship, port side included, so a gun can be measured against its own
         // mirror image as well as against the other arms.
@@ -1844,12 +1849,21 @@ public static class VoxelShipGrower
             for (var dz = -barrel; dz <= aft; dz++)
             {
                 var z = tz + dz;
-                if (z < 0 || z >= len) continue;
+
+                // Deliberately not clamped to the hull's own slice range. That guard exists all over
+                // this file because most passes index the envelope arrays by z, and this one does
+                // not -- it writes into a dictionary that takes any coordinate. Keeping it here cut
+                // a long gun off flush with the bow and said nothing: measured on a bird of prey,
+                // every barrel past about twice the default reach ended exactly on slice zero.
 
                 // Slightly fatter at the breech than at the muzzle, and fattest of all over the
                 // collar where it grips the wing.
                 var t = (dz + barrel) / (float)(barrel + aft);
                 var r = Math.Max(1, (int)MathF.Round(radius * (0.75f + t * 0.35f)));
+
+                // The collar sits at the mount and is as long as the gun is fat, not as long as the
+                // gun is. On a long barrel the old measure -- a fraction of the reach -- turned the
+                // whole rear half of the gun into collar.
                 var collar = dz > -radius && dz < aft;
                 if (collar) r += 1;
 

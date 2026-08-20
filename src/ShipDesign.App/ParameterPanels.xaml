@@ -282,8 +282,15 @@
                 <TextBlock Text="Calibre des canons" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
                 <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding CannonSize, StringFormat='{}{0:0.0}×'}" />
             </Grid>
-            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="4" Value="{Binding CannonSize}"
-                    ToolTip="Longueur et calibre à la fois. Une aile en croix en porte quatre, une aile pleine ou une paire d'ailerons en portent deux." />
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="4" Value="{Binding CannonSize}" Margin="0,0,0,10"
+                    ToolTip="L'alésage seul. Une aile en croix en porte quatre canons, une aile pleine ou une paire d'ailerons en portent deux." />
+
+            <Grid Margin="0,0,0,4">
+                <TextBlock Text="Longueur des canons" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding CannonLength, StringFormat='{}{0:0.0}×'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="5" Value="{Binding CannonLength}"
+                    ToolTip="La portée du fût, indépendante de l'alésage : c'est ce qui permet un long disrupteur fin plutôt qu'une massue." />
         </StackPanel>
     </DataTemplate>
 

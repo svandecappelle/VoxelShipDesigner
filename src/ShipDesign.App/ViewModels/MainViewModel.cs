@@ -166,6 +166,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public HullMount WingMount { get => _parameters.WingMount; set { _parameters.WingMount = value; OnPropertyChanged(); Rebuild(); } }
     public bool WingtipCannons { get => _parameters.WingtipCannons; set { _parameters.WingtipCannons = value; OnPropertyChanged(); Rebuild(); } }
     public float CannonSize { get => _parameters.CannonSize; set { _parameters.CannonSize = value; OnPropertyChanged(); Rebuild(); } }
+    public float CannonLength { get => _parameters.CannonLength; set { _parameters.CannonLength = value; OnPropertyChanged(); Rebuild(); } }
 
     public int EngineCount { get => _parameters.EngineCount; set { _parameters.EngineCount = value; OnPropertyChanged(); Rebuild(); } }
     public EngineStyle EngineStyle { get => _parameters.EngineStyle; set { _parameters.EngineStyle = value; OnPropertyChanged(); Rebuild(); } }
@@ -328,6 +329,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         // expensive thing in the generator to turn on by accident.
         if (p.Encrustation > 0f) p.Encrustation = Drift(p.Encrustation, 0.1f, 1f);
         p.CannonSize = Drift(p.CannonSize, 0.2f, 4f);
+        p.CannonLength = Drift(p.CannonLength, 0.2f, 5f);
 
         p.CockpitSize = Drift(p.CockpitSize, 0.15f, 4f);
         p.SuperstructureSize = Drift(p.SuperstructureSize, 0.15f, 5f);

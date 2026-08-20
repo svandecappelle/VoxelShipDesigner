@@ -185,8 +185,11 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.WingTaper = 0.25f;
                 p.WingThickness = 0.22f;
 
+                // Long and thin, which is what the reference carries and what a single size knob
+                // could never produce: every setting that made the guns long also made them clubs.
                 p.WingtipCannons = true;
-                p.CannonSize = 2f;
+                p.CannonSize = 0.9f;
+                p.CannonLength = 2.4f;
 
                 p.EngineCount = 2;
                 p.EngineStyle = EngineStyle.Standard;

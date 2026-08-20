@@ -220,6 +220,17 @@ un bloc unique.
 
 ![Canons](docs/images/06-cannons.png)
 
+**L'alésage et la portée sont deux réglages.** Ils n'en faisaient qu'un, au motif qu'ils ne sont pas
+indépendants sur une vraie arme et qu'un long fût fin à côté d'un court et gros se lit comme une
+erreur. C'était faux là où ça gênait le plus : les disrupteurs d'un oiseau de proie sont longs et
+fins, et tout réglage qui les allongeait en faisait des massues. Une proportion qui a l'air d'une
+faute est à l'utilisateur de l'éviter, pas au générateur de l'interdire.
+
+![Proportions de canon](docs/images/09-cannon-proportions.png)
+
+*À gauche gros et court, au milieu le réglage klingon, à droite très long et fin — mêmes ailes dans
+les trois cas.*
+
 ## Enregistrer et rouvrir un design
 
 **ENREGISTRER** et **OUVRIR**, dans la barre du haut, écrivent et relisent un fichier `.ship.json`.

@@ -205,10 +205,20 @@ public sealed class ShipParameters
     /// most of what makes a snubfighter read as armed rather than as a shuttle.</summary>
     public bool WingtipCannons { get; set; }
 
-    /// <summary>Scales barrel length and calibre together. One knob rather than two: they are not
-    /// independent on a real gun, and a long thin barrel next to a short fat one reads as an
-    /// error rather than as a choice.</summary>
+    /// <summary>
+    /// Bore of the barrel: how fat the gun is, and nothing else.
+    ///
+    /// This used to scale the length with it, on the argument that the two are not independent on a
+    /// real gun and that a long thin barrel beside a short fat one reads as an error. That argument
+    /// is wrong for the thing it most got in the way of: a bird of prey's disruptors are long and
+    /// thin, and every setting that made them long also made them clubs. Length is now its own
+    /// knob, and a proportion that reads as a mistake is the user's to avoid rather than the
+    /// generator's to forbid.
+    /// </summary>
     public float CannonSize { get; set; } = 1f;
+
+    /// <summary>Reach of the barrel ahead of its mount, independent of the bore.</summary>
+    public float CannonLength { get; set; } = 1f;
 
     public int EngineCount { get; set; } = 2;
     public EngineStyle EngineStyle { get; set; } = EngineStyle.Standard;

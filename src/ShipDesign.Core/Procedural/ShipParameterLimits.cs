@@ -52,6 +52,7 @@ public static class ShipParameterLimits
         [nameof(ShipParameters.WingThickness)] = new(0.2, 3),
         [nameof(ShipParameters.WingPosition)] = new(0.3, 0.8),
         [nameof(ShipParameters.CannonSize)] = new(0.2, 4),
+        [nameof(ShipParameters.CannonLength)] = new(0.2, 5),
 
         [nameof(ShipParameters.EngineCount)] = new(0, 10),
 
