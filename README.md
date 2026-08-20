@@ -84,10 +84,17 @@ inatteignable, dont le cargo le plus connu du genre. `CockpitStyle.Nacelle laté
 passerelle au bout d'un bras, sur le seul flanc tribord et par convention, pour qu'un design reste
 reproductible au lieu de dépendre du côté que le code aurait tiré.
 
-Le reste ne coûtait rien de neuf : les **mandibules sont la planforme**, pas une pièce rapportée. La
-proue creuse d'une `Fourche` se referme à mi-longueur par construction — c'est exactement la fente
-entre elles — et à un maître-bau plus large que le vaisseau n'est long, le plan sort rond plutôt
-qu'allongé.
+Les **mandibules sont la planforme**, pas une pièce rapportée — mais la planforme devait être un
+**disque**, ce qu'une fourche n'est pas. Être un disque décide bien plus que le contour : c'est ce
+qui donne à la coque des ponts concentriques et des nervures radiales au lieu de terrasses courant
+de la proue à la poupe, et des terrasses en travers d'une coque ronde sont exactement ce qui faisait
+lire le premier essai comme un ovale bosselé plutôt que comme une soucoupe à mâchoires.
+
+`Disque fendu` est donc une planforme à part, et pas la combinaison de deux existantes : le même
+cercle que la soucoupe, **retenu aux deux bouts** au lieu d'être refermé. En avant de la station de
+proue le contour cesse de se rétrécir, ce qui porte les deux mandibules vers l'avant à bords
+parallèles au lieu de les effiler en pointe ; en arrière de la station de poupe il cesse aussi, ce
+qui équarrit le tableau que le banc de tuyères doit traverser.
 
 ![Faucon millénaire](docs/images/12-falcon.png)
 

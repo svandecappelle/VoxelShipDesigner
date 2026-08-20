@@ -51,6 +51,11 @@ public sealed class HullShapeIconConverter : IValueConverter
         // A circle, and to the same scale as the square beside it: both take all three of their
         // dimensions from the length, so both are as wide as they are long.
         [HullShape.Sphere] = "M 22,1 A 10,10 0 1 1 21.9,1 Z",
+
+        // A disc with the bow split. Drawn as the plan view the other outlines are, bow to the
+        // left, so the notch is the shape's most recognisable feature at this size.
+        [HullShape.SlottedDisc] =
+            "M 4,3 L 16,3 L 16,8 L 22,8 A 11,8 0 0 1 22,14 L 16,14 L 16,19 L 4,19 L 4,14 L 12,14 L 12,8 L 4,8 Z",
     };
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)

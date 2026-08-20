@@ -54,6 +54,17 @@ public enum HullShape
     /// front, which is the same argument the cube makes and needs the same answer.
     /// </summary>
     Sphere,
+
+    /// <summary>
+    /// A disc with its stern squared off and its bow split into two prongs reaching forward.
+    ///
+    /// Neither of the two shapes it looks like a combination of. A saucer has no slot, and a fork is
+    /// not a disc -- which matters for more than its outline, because being a disc is what decides
+    /// the structure the hull gets: concentric decks and radial ribs rather than the fore-and-aft
+    /// terraces an elongated hull takes, and terraces running bow to stern across a round hull is
+    /// exactly what made the first attempt at this ship read as a lumpy oval.
+    /// </summary>
+    SlottedDisc,
 }
 
 /// <summary>Width profiles for <see cref="HullShape"/>.</summary>
@@ -92,6 +103,12 @@ public static class HullShapeProfile
 
             // A circle, exactly: the half-width at u is the height of a unit circle above it.
             HullShape.Sphere => MathF.Sqrt(MathF.Max(0f, 1f - (2f * u - 1f) * (2f * u - 1f))),
+
+            // The same circle, held at both ends rather than closed. Ahead of the bow station the
+            // outline stops narrowing, which is what carries the two prongs forward with parallel
+            // outer edges instead of tapering them to a point; behind the stern station it stops
+            // too, which squares off the transom the engine bank has to span.
+            HullShape.SlottedDisc => Circle(Math.Clamp(u, BowStation, SternStation)),
 
             HullShape.Slab => u < 0.1f
                 ? 0.55f + 0.45f * (u / 0.1f)
@@ -132,7 +149,8 @@ public static class HullShapeProfile
         // too-narrow side -- a beam wider than the length stretched the disc sideways into an oval,
         // measured at 171 voxels across against 138 along. It also contradicted what the app already
         // tells the user, that on a saucer or a ring the length sets the width too.
-        HullShape.Saucer or HullShape.Ring => Math.Max(4, (int)MathF.Round(lengthVoxels * 0.5f)),
+        HullShape.Saucer or HullShape.Ring or HullShape.SlottedDisc =>
+            Math.Max(4, (int)MathF.Round(lengthVoxels * 0.5f)),
 
         // Same reasoning as a disc, for the same reason: a cube's edge *is* its length. Deriving
         // the width from the beam instead would need the beam and depth sliders set to two precise
@@ -152,7 +170,16 @@ public static class HullShapeProfile
     /// <summary>Whether this planform is a disc, and so wants concentric-and-radial structure
     /// rather than the fore-and-aft decks an elongated hull takes. Terraces running bow to stern
     /// are meaningless on something round.</summary>
-    public static bool IsDisc(HullShape shape) => shape is HullShape.Saucer or HullShape.Ring;
+    public static bool IsDisc(HullShape shape) =>
+        shape is HullShape.Saucer or HullShape.Ring or HullShape.SlottedDisc;
+
+    /// <summary>Where a slotted disc's prongs give way to the disc proper, and where its transom
+    /// squares off. Named because three separate profiles have to agree on them.</summary>
+    private const float BowStation = 0.24f;
+    private const float SternStation = 0.86f;
+    private const float SlotEnd = 0.34f;
+
+    private static float Circle(float u) => MathF.Sqrt(MathF.Max(0f, 1f - Sq(2f * u - 1f)));
 
     /// <summary>
     /// Whether this planform is defined by being exact, so the envelope's random walk, its long
@@ -174,7 +201,8 @@ public static class HullShapeProfile
     /// length, so keeping the full height would make a sphere rather than a saucer.</summary>
     public static int EffectiveHalfHeight(HullShape shape, int maxHalfHeight, int lengthVoxels) => shape switch
     {
-        HullShape.Saucer or HullShape.Ring => Math.Max(2, (int)MathF.Round(maxHalfHeight * 0.8f)),
+        HullShape.Saucer or HullShape.Ring or HullShape.SlottedDisc =>
+            Math.Max(2, (int)MathF.Round(maxHalfHeight * 0.8f)),
 
         // The third edge, from the same source as the other two.
         HullShape.Cube or HullShape.Sphere => Math.Max(2, (int)MathF.Round(lengthVoxels * 0.5f)),
@@ -208,6 +236,10 @@ public static class HullShapeProfile
             // Hollow at the bow and closing by mid-length, which is what makes two prongs that
             // merge rather than two separate hulls.
             HullShape.Fork => u < 0.5f ? (0.5f - u) / 0.5f * 0.72f : 0f,
+
+            // Open at the bow and closed by the station where the disc proper begins, so the prongs
+            // are the front of one hull rather than two hulls that happen to touch.
+            HullShape.SlottedDisc => u < SlotEnd ? (SlotEnd - u) / SlotEnd * 0.76f : 0f,
 
             _ => 0f,
         };
@@ -257,6 +289,10 @@ public static class HullShapeProfile
 
             // Thickest at the centre, thinning to a rim -- a lens, not a cylinder.
             HullShape.Saucer => 0.45f + 0.55f * MathF.Sqrt(MathF.Max(0f, 1f - Sq(2f * u - 1f))),
+
+            // Flatter than a saucer and flattest at the prongs: mandibles are plates, and a hull
+            // that keeps its full depth out to their tips reads as a pair of tusks.
+            HullShape.SlottedDisc => 0.30f + 0.70f * Circle(Math.Clamp(u, BowStation, SternStation)),
 
             // The ring keeps a near-constant section all the way round its band.
             HullShape.Ring => 0.8f + 0.2f * MathF.Sin(u * MathF.PI),

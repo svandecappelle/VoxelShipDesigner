@@ -334,16 +334,18 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.HullArrangement = HullArrangement.Parallel;
                 p.HullCount = 1;
 
-                // The mandibles are the planform, not an attachment. A fork's hollow bow closes at
-                // mid-length by construction, which is exactly the slot between them -- and at a
-                // beam wider than the ship is long the plan comes out round rather than elongated.
-                p.HullShape = HullShape.Fork;
-                p.Length = 12f;
+                // The mandibles are the planform, not an attachment -- and the planform has to be a
+                // *disc*, which a fork is not. Being a disc decides more than the outline: it is
+                // what gets the hull concentric decks and radial ribs instead of terraces running
+                // bow to stern, and terraces across a round hull is what made the first attempt at
+                // this ship read as a lumpy oval rather than a saucer with jaws.
+                p.HullShape = HullShape.SlottedDisc;
+                p.Length = 13f;
                 p.Beam = 11f;
-                p.Depth = 2.2f;
+                p.Depth = 2.4f;
                 p.Taper = 0.3f;
-                p.KeelFlatness = 0.25f;
-                p.Decks = 3;
+                p.KeelFlatness = 0.2f;
+                p.Decks = 4;
 
                 p.WingStyle = WingStyle.None;
 
