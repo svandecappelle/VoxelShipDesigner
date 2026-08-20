@@ -357,13 +357,18 @@ public static class VoxelShipGrower
         // The aft hull starts under the forward one's rear third rather than behind it. Overlap is
         // what makes the pair read as one ship: butt them end to end and the neck becomes a
         // coupling between two vehicles.
-        var secondaryStart = (int)MathF.Round(primaryLen * 0.55f);
+        // The overlap point, pushed aft by the neck setting. At zero this is exactly where it
+        // always was; wound up it walks the aft hull backwards until the two hulls part company and
+        // the join has a gap to bridge.
+        var secondaryStart = (int)MathF.Round(
+            primaryLen * 0.55f + len * Math.Clamp(p.NeckLength, 0f, 0.4f));
         var secondaryLen = Math.Max(12, (int)MathF.Round(
             (len - secondaryStart) * Math.Clamp(p.SecondaryHullLength, 0.25f, 1f)));
 
         var primary = GrowEnvelope(rng, p, preset, p.HullShape, primaryLen, maxHalfWidth, maxHalfHeight,
             Math.Clamp(p.PrimaryHullBreadth, 0.3f, 1.5f));
-        var secondary = GrowEnvelope(rng, p, preset, p.SecondaryHullShape, secondaryLen, maxHalfWidth, maxHalfHeight, 0.82f);
+        var secondary = GrowEnvelope(rng, p, preset, p.SecondaryHullShape, secondaryLen, maxHalfWidth, maxHalfHeight,
+            Math.Clamp(p.SecondaryHullBreadth, 0.3f, 1.5f));
 
         // Measured off the forward hull's own depth so the neck stays proportional whatever the
         // saucer turns out to be, and floored so the two hulls cannot merge into one blob.
@@ -396,6 +401,14 @@ public static class VoxelShipGrower
         // which is where it lands on the forward hull's trailing underside rather than on its belly.
         var from = Math.Max(forward.Envelope.FirstZ, aft.Envelope.FirstZ);
         var to = Math.Min(forward.Envelope.LastZ, aft.Envelope.LastZ);
+
+        // Before the early return, not after it. The dorsal blade only exists where the hulls
+        // overlap; the boom exists precisely where they do not, so putting it below the guard meant
+        // it never ran in the one case it was written for -- and the head, left unattached, was
+        // swept away as debris. The ship still came out in one piece, which is why the render did
+        // not look broken: it simply had no head.
+        GrowBoom(grid, forward, aft, len);
+
         if (to <= from) return;
 
         var span = to - from;
@@ -431,6 +444,40 @@ public static class VoxelShipGrower
         }
 
         _ = p;
+    }
+
+    /// <summary>
+    /// A beam spanning the empty slices between a forward hull that stops and an aft hull that has
+    /// not started yet. Does nothing when the two overlap, which is every ship that does not ask for
+    /// a long neck.
+    ///
+    /// Its height is walked from one end to the other rather than held level: the two hulls sit at
+    /// different heights by construction, and a level beam would meet material at one end and open
+    /// air at the other.
+    /// </summary>
+    private static void GrowBoom(VoxelGrid grid, HullColumn forward, HullColumn aft, int len)
+    {
+        var z0 = forward.Envelope.LastZ;
+        var z1 = aft.Envelope.FirstZ;
+        if (z1 <= z0 + 1) return;
+
+        var detail = DetailUnit(len);
+        var half = Math.Max(1, (int)MathF.Round(detail * 1.3f));
+
+        // Both ends measured on the real section, so the beam starts inside the material it leaves
+        // and ends inside the material it reaches.
+        var startY = forward.Envelope.CentreY;
+        var endY = aft.Envelope.DeckY(Math.Clamp(z1, aft.Envelope.FirstZ, aft.Envelope.LastZ)) - half;
+
+        for (var z = Math.Max(0, z0 - 1); z <= Math.Min(len - 1, z1 + 1); z++)
+        {
+            var t = (z - z0) / (float)Math.Max(1, z1 - z0);
+            var centre = (int)MathF.Round(startY + (endY - startY) * Math.Clamp(t, 0f, 1f));
+
+            for (var dx = -half; dx <= half; dx++)
+            for (var dy = -half; dy <= half; dy++)
+                grid.SetMirrored(forward.XOffset + dx, centre + dy, z, VoxelMaterial.Hull);
+        }
     }
 
     /// <summary>
@@ -688,6 +735,13 @@ public static class VoxelShipGrower
         var env = primary.Envelope;
         var clear = Math.Max(2, DetailUnit(len));
 
+        // The wings may be on the other hull, and their marker has to follow them there.
+        var wingEnv = (p.WingMount switch
+        {
+            HullMount.Secondary => hulls[^1],
+            _ => hulls[0],
+        }).Envelope;
+
         // The real deck under a column, falling back to the envelope where there is no hull there.
         int Deck(int x, int z) => TopFilledY(grid, x, z) ?? env.DeckY(Math.Clamp(z, env.FirstZ, env.LastZ));
 
@@ -725,7 +779,8 @@ public static class VoxelShipGrower
             WingStyle.Cross => 0.10f,
             _ => 0f,
         };
-        var wingRootZ = env.SliceAt(Math.Clamp(layout.WingCenter + wingRootOffset, 0.3f, 0.8f));
+        var wingRootZ = wingEnv.SliceAt(Math.Clamp(
+            p.WingPosition + (layout.WingCenter - 0.56f) + wingRootOffset, 0.3f, 0.8f));
 
         // Only as far out as the wing is actually built. GrowWings skips any station that falls off
         // either end of the ship, so a steeply swept wing stops far short of its nominal span --
@@ -1594,7 +1649,15 @@ public static class VoxelShipGrower
                 reached[arm] = (offset, x, y, z);
         }
 
-        var env = hulls[0].Envelope;
+        // Which hull the wings belong to. Same choice the pods already had, and it matters more
+        // here: a wing rooted in a hull too small to hold it detaches, and the fragment sweep then
+        // deletes the pair without a word.
+        var env = (p.WingMount switch
+        {
+            HullMount.Secondary => hulls[^1],
+            _ => hulls[0],
+        }).Envelope;
+
         var span = Math.Max(2, (int)MathF.Round(p.WingSpan / VoxelSize));
 
         // Negative sweep is forward-swept, which is a real planform and not a mistake. Still bounded
@@ -1620,10 +1683,14 @@ public static class VoxelShipGrower
         // Along the hull the wings spring from, not along the ship. The last of the passes to still
         // be measuring in ship coordinates: on a composite hull whose saucer stops at a third of the
         // length, a wing root nominally at 56% started off the end of it.
-        var rootCenter = Math.Clamp(layout.WingCenter + rootOffset, 0.3f, 0.8f);
+        // Same shape as the tower's station: the setting says where, the seed's own jitter rides on
+        // top of it as a variation rather than as the whole answer.
+        var rootCenter = Math.Clamp(
+            p.WingPosition + (layout.WingCenter - 0.56f) + rootOffset, 0.3f, 0.8f);
         var centerZ = env.SliceAt(rootCenter);
-        var rootChord = Math.Max(2, (int)MathF.Round(len * chordFraction * 0.5f));
-        var thick0 = Math.Max(1, (int)MathF.Round(thicknessBase));
+        var rootChord = Math.Max(2, (int)MathF.Round(
+            len * chordFraction * 0.5f * Math.Clamp(p.WingChord, 0.2f, 3f)));
+        var thick0 = Math.Max(1, (int)MathF.Round(thicknessBase * Math.Clamp(p.WingThickness, 0.2f, 3f)));
 
         // Spring the wing from the outboard hull's flank, not from the centreline hull's, or on a
         // multi-hull ship the wing root would start buried inside the outrigger.
@@ -1637,7 +1704,7 @@ public static class VoxelShipGrower
             // Sweep shifts the chord aft with distance from the hull; the chord also tapers,
             // so the planform is a swept trapezoid rather than a rectangle.
             var shift = (int)MathF.Round(sweep * offset);
-            var chord = Math.Max(1, (int)MathF.Round(rootChord * (1f - t * 0.62f)));
+            var chord = Math.Max(1, (int)MathF.Round(rootChord * (1f - t * Math.Clamp(p.WingTaper, 0f, 1f))));
             var zc = centerZ + shift;
 
             // The tip's height, dropped or lifted from the hull's mid-line. Rounded once here and
@@ -1695,13 +1762,23 @@ public static class VoxelShipGrower
                     continue;
                 }
 
-                // One extra voxel of thickness per step of drop, so a steeply drooping wing stays
-                // a continuous surface: without it the rounding leaves a gap between one station's
-                // slab and the next, and the fragment sweep deletes everything outboard of it.
-                var knit = Math.Abs(drop - (int)MathF.Round(dihedral * Math.Max(0, offset - 1)));
+                // Each station is filled from its own centre to the previous station's, so the two
+                // always share a height at adjacent x. Without that the column at one station and
+                // the column at the next meet only corner to corner where the drop rounds up, and
+                // voxels touching at an edge are not connected -- the fragment sweep then deletes
+                // everything outboard of the first such step.
+                //
+                // The first attempt padded downward by the size of the step, which is the wrong
+                // direction: a drooping wing's previous station is *above* the current one. It
+                // survived its test only because that test used the default thickness, where the
+                // slabs were deep enough to overlap whatever the padding did. A wing thin enough to
+                // read as a plate lost its whole outer half.
+                var previousDrop = (int)MathF.Round(dihedral * Math.Max(0, offset - 1));
+                var low = Math.Min(drop, previousDrop) - thickness;
+                var high = Math.Max(drop, previousDrop) + thickness;
 
-                for (var y = -thickness - knit; y <= thickness; y++)
-                    grid.SetMirrored(x, env.CentreY + drop + y, z, VoxelMaterial.Hull);
+                for (var y = low; y <= high; y++)
+                    grid.SetMirrored(x, env.CentreY + y, z, VoxelMaterial.Hull);
 
                 if (dz == 0) Reach(0, offset, x, env.CentreY + drop, z);
             }
@@ -1816,8 +1893,8 @@ public static class VoxelShipGrower
         // "widest" would put them on the saucer's rim, where they read as ordinary wing pods.
         var mount = p.NacelleMount switch
         {
-            NacelleMount.Primary => hulls[0],
-            NacelleMount.Secondary => hulls[^1],
+            HullMount.Primary => hulls[0],
+            HullMount.Secondary => hulls[^1],
             _ => null,
         };
 

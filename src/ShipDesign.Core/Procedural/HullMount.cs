@@ -1,4 +1,4 @@
-namespace ShipDesign.Core.Procedural;
+﻿namespace ShipDesign.Core.Procedural;
 
 /// <summary>
 /// Which hull the nacelle pylons spring from.
@@ -8,7 +8,17 @@ namespace ShipDesign.Core.Procedural;
 /// widest hull -- which is what the generator did before there was a choice -- puts them on the
 /// saucer's rim, where they read as ordinary wing pods.
 /// </summary>
-public enum NacelleMount
+/// <summary>
+/// Which hull a side-mounted structure springs from. Named for the question rather than for the
+/// first thing that asked it: wings need exactly this choice too, and on a composite ship the
+/// answer matters more for them than for the pods -- a bird of prey's wings grow from the after
+/// body, and springing them from the primary hull instead attaches them to a command head the size
+/// of a lifeboat.
+///
+/// Only the type is renamed. Saved designs record property names and enum member names, neither of
+/// which moves, so every existing file still reads.
+/// </summary>
+public enum HullMount
 {
     /// <summary>Whichever hull reaches furthest outboard at that slice.</summary>
     Widest,

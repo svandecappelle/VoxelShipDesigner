@@ -76,7 +76,7 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.Superstructure = true;
                 p.SuperstructureSize = 1.1f;
                 p.Nacelles = true;
-                p.NacelleMount = NacelleMount.Secondary;
+                p.NacelleMount = HullMount.Secondary;
                 p.NacelleStyle = NacelleStyle.Warp;
                 p.NacelleWidth = 0.9f;
                 p.NacelleLength = 1.3f;
@@ -144,12 +144,19 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
 
                 // Under half the body's breadth, which is what turns the forward hull into a head
                 // and the overlap into a boom instead of leaving the ship one continuous tube.
-                p.PrimaryHullBreadth = 0.42f;
+                p.PrimaryHullBreadth = 0.34f;
 
                 // A shallow drop: the head sits just below the body, where a Klingon head sits. The
                 // Starfleet value of 1.6 would hang it off a strut like a saucer.
                 p.SecondaryHullDrop = 0.45f;
                 p.SecondaryHullLength = 0.85f;
+
+                // The after body is wider than the ship's nominal beam, not narrower. This is the
+                // reverse of the Starfleet proportion the composite layout was written around.
+                p.SecondaryHullBreadth = 1.35f;
+
+                // Enough separation that the two hulls stop touching and the join becomes a boom.
+                p.NeckLength = 0.18f;
                 p.Deflector = false;
 
                 p.Length = 17f;
@@ -159,19 +166,26 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.KeelFlatness = 0.55f;
                 p.Decks = 2;
 
-                // The three settings that make the profile. Forward sweep reaches the tips ahead of
-                // their root; the droop carries them below the hull -- which is the attack posture
-                // and the one thing no amount of sweep could express; and the span is wider than the
-                // ship is long, because on the reference it plainly is.
+                // Six settings, and the ship is unrecognisable without any one of them. Mounted on
+                // the after body, because wings rooted in a command pod that size tear off and get
+                // swept away as debris. Swept forward so the tips reach ahead of their root.
+                // Drooped, which is the attack posture. Broad in chord and barely thick, because a
+                // bird of prey's wings are plates and not arms -- the thickness used to follow the
+                // hull's own depth, so widening the body thickened the wings with it. And barely
+                // tapered, so the plate keeps its width out to the gun rather than closing to a
+                // point like a delta.
                 p.WingStyle = WingStyle.Swept;
-                p.WingSpan = 19f;
+                p.WingMount = HullMount.Secondary;
+                p.WingPosition = 0.62f;
+                p.WingSpan = 10f;
                 p.WingSweepDegrees = -24f;
-                p.WingDihedralDegrees = -34f;
+                p.WingDihedralDegrees = -32f;
+                p.WingChord = 2.6f;
+                p.WingTaper = 0.25f;
+                p.WingThickness = 0.22f;
 
-                // Long forward-firing disruptors on the wingtips, which is where a bird of prey
-                // carries its guns and what stops the drooping wings reading as bare fins.
                 p.WingtipCannons = true;
-                p.CannonSize = 1.6f;
+                p.CannonSize = 2f;
 
                 p.EngineCount = 2;
                 p.EngineStyle = EngineStyle.Standard;
@@ -226,7 +240,7 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.DorsalSpine = false;
 
                 p.Nacelles = true;
-                p.NacelleMount = NacelleMount.Widest;
+                p.NacelleMount = HullMount.Widest;
                 p.NacelleStyle = NacelleStyle.Warp;
                 p.NacelleWidth = 0.85f;
                 p.NacelleLength = 1.2f;
@@ -330,7 +344,7 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.CockpitSize = 1.2f;
                 p.Superstructure = false;
                 p.Nacelles = true;
-                p.NacelleMount = NacelleMount.Widest;
+                p.NacelleMount = HullMount.Widest;
                 p.NacelleStyle = NacelleStyle.Thruster;
                 p.NacelleWidth = 0.8f;
                 p.NacelleLength = 0.8f;
@@ -447,7 +461,7 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.Superstructure = true;
                 p.SuperstructureSize = 1.2f;
                 p.Nacelles = true;
-                p.NacelleMount = NacelleMount.Widest;
+                p.NacelleMount = HullMount.Widest;
                 p.NacelleStyle = NacelleStyle.Warp;
                 p.NacelleWidth = 0.8f;
                 p.NacelleLength = 1.1f;

@@ -76,16 +76,21 @@ de proie**, klingon et romulien.
 
 ![Silhouettes Star Trek](docs/images/08-star-trek.png)
 
-Les oiseaux de proie ont demandé deux réglages que le générateur n'avait pas. Le **dièdre** fait
-plonger les bouts d'aile : c'est la position d'attaque, et la flèche ne pouvait pas l'exprimer —
-elle déplace le bout vers l'arrière, pas vers le bas. La **largeur de la coque avant** rétrécit la
-tête d'un vaisseau composite, sans quoi la tête est aussi large que le corps et le col n'est pas un
-col.
+L'oiseau de proie klingon a demandé huit réglages que le générateur n'avait pas, et ce sont eux qui
+rendent la silhouette possible plutôt qu'approximative :
 
-Les deux restent construits pour ne pas se ressembler : le klingon porte une petite tête sur un long
-col, des ailes en **flèche inversée** plongeant à −34°, et des disrupteurs en bout d'aile ; le
-romulien une coque unique, des **ailes delta** en arrière et un dièdre plus doux, avec des nacelles
-warp dessous.
+| Réglage | Ce qu'il permet |
+|---|---|
+| **Dièdre** | Faire plonger les bouts d'aile — la position d'attaque. La flèche déplace le bout vers l'arrière, jamais vers le bas |
+| **Corde** et **effilement** | Une lame large qui garde sa largeur, au lieu d'un delta qui se ferme en pointe et fond dans la coque |
+| **Épaisseur d'aile** | Une plaque. Elle suivait la hauteur de coque, si bien qu'élargir le corps épaississait les ailes avec lui |
+| **Position d'aile** | Les attacher en arrière. C'était une variation de graine autour du milieu, et rien d'autre |
+| **Ancrage d'aile** | Les planter sur le corps et non sur la tête — une tête de cette taille ne les tient pas |
+| **Largeur des coques avant et arrière** | Une petite tête devant un corps large. L'inverse exact de la proportion Starfleet, qui était figée dans le code |
+| **Longueur du col** | Séparer les deux coques jusqu'à ce que la jonction devienne un boom |
+
+Le romulien reste construit pour ne pas lui ressembler : une coque unique, des **ailes delta** en
+arrière et un dièdre plus doux, avec des nacelles warp dessous.
 
 Le cube, lui, a demandé une forme de coque à part : `Cube` fixe ses trois arêtes depuis la longueur,
 comme une soucoupe tire son diamètre de la sienne, et gèle l'enveloppe — pas d'ondes, pas de bruit,

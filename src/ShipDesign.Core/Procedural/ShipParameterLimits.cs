@@ -38,6 +38,8 @@ public static class ShipParameterLimits
         [nameof(ShipParameters.PrimaryHullBreadth)] = new(0.3, 1.5),
         [nameof(ShipParameters.SecondaryHullDrop)] = new(0.2, 4),
         [nameof(ShipParameters.SecondaryHullLength)] = new(0.25, 1),
+        [nameof(ShipParameters.SecondaryHullBreadth)] = new(0.3, 1.5),
+        [nameof(ShipParameters.NeckLength)] = new(0, 0.4),
 
         [nameof(ShipParameters.WheelSpokes)] = new(0, 12),
         [nameof(ShipParameters.WheelHubSize)] = new(0.2, 3),
@@ -45,6 +47,10 @@ public static class ShipParameterLimits
         [nameof(ShipParameters.WingSpan)] = new(0.5, 36),
         [nameof(ShipParameters.WingSweepDegrees)] = new(-30, 85),
         [nameof(ShipParameters.WingDihedralDegrees)] = new(-60, 60),
+        [nameof(ShipParameters.WingChord)] = new(0.2, 3),
+        [nameof(ShipParameters.WingTaper)] = new(0, 1),
+        [nameof(ShipParameters.WingThickness)] = new(0.2, 3),
+        [nameof(ShipParameters.WingPosition)] = new(0.3, 0.8),
         [nameof(ShipParameters.CannonSize)] = new(0.2, 4),
 
         [nameof(ShipParameters.EngineCount)] = new(0, 10),

@@ -48,6 +48,27 @@ public sealed class ShipParameters
     public float SecondaryHullLength { get; set; } = 1f;
 
     /// <summary>
+    /// Cross-section of the aft hull on a composite ship, as a multiple of the beam and depth the
+    /// rest of the ship is sized from. The counterpart of <see cref="PrimaryHullBreadth"/>.
+    ///
+    /// The default is 0.82 and not 1 because that number was hard-coded here before it was a
+    /// setting: it is the Starfleet proportion, a broad saucer ahead of a slimmer engineering hull.
+    /// Above 1 it becomes the other arrangement entirely -- a small head in front of a body wider
+    /// than the ship's nominal beam.
+    /// </summary>
+    public float SecondaryHullBreadth { get; set; } = 0.82f;
+
+    /// <summary>
+    /// Extra separation between the two hulls of a composite ship, as a fraction of the ship's
+    /// length. At 0 they overlap as they always did and the join is a short dorsal blade; wound up,
+    /// the aft hull moves back until the two no longer touch and the join becomes a boom.
+    ///
+    /// A long forward boom is not a Starfleet neck stretched -- it is a different structure, and
+    /// without it a small head can only ever sit immediately against the body.
+    /// </summary>
+    public float NeckLength { get; set; }
+
+    /// <summary>
     /// Cross-section of the forward hull on a composite ship, as a multiple of the beam and depth
     /// the rest of the ship is sized from.
     ///
@@ -123,6 +144,53 @@ public sealed class ShipParameters
     public float WingSweepDegrees { get; set; } = 30f;
 
     /// <summary>
+    /// Fore-and-aft depth of the wing at its root, as a multiple of the planform's own default.
+    ///
+    /// This is the difference between a wing and a delta. The chord was fixed per planform at about
+    /// a quarter of the ship's length, which makes a broad triangle that merges into the hull -- the
+    /// right answer for a fighter and the wrong one for anything carrying long slender blades, where
+    /// the wing has to read as a separate structure bolted to the side of the ship.
+    /// </summary>
+    public float WingChord { get; set; } = 1f;
+
+    /// <summary>
+    /// How much of the root chord is lost by the tip: 0 keeps the wing the same depth all the way
+    /// out, 1 closes it to a point. The planform default was fixed at 0.62.
+    /// </summary>
+    public float WingTaper { get; set; } = 0.62f;
+
+    /// <summary>
+    /// Thickness of the wing, as a multiple of the planform's own default.
+    ///
+    /// The default is derived from the mounting hull's half-height, which is reasonable for a wing
+    /// growing out of a fighter's fuselage and wrong for a broad body: the thicker the hull, the
+    /// chunkier the wings, until they read as arms rather than as surfaces. A blade needs its
+    /// thickness set independently of what it is bolted to.
+    /// </summary>
+    public float WingThickness { get; set; } = 1f;
+
+    /// <summary>
+    /// Where the wings meet the hull, 0 at the bow and 1 at the stern.
+    ///
+    /// This was a per-seed jitter around mid-hull and nothing else, so wings could never be put
+    /// deliberately aft -- and a ship whose wings spring from the back of a compact body reads
+    /// completely differently from one whose wings grow out of its waist. The seed's jitter is kept
+    /// as an offset around whatever is asked for here, so a given seed still varies.
+    /// </summary>
+    public float WingPosition { get; set; } = 0.56f;
+
+    /// <summary>
+    /// Which hull the wings spring from on a composite ship.
+    ///
+    /// They always sprang from the forward one, which is the right answer while the forward hull is
+    /// the big one -- a saucer with wings. Turn the ship around, put a small command head in front
+    /// of a broad after body, and the wings end up rooted in the head: too small to hold them, so
+    /// the pair detaches and the fragment sweep deletes it. That is exactly what happened the first
+    /// time this ship was given a long neck, and it looked like the wings had simply not been built.
+    /// </summary>
+    public HullMount WingMount { get; set; } = HullMount.Primary;
+
+    /// <summary>
     /// Angle the wings rise or fall as they go outboard: positive lifts the tips, negative droops
     /// them.
     ///
@@ -169,7 +237,7 @@ public sealed class ShipParameters
     public bool Nacelles { get; set; } = true;
 
     /// <summary>Which hull the pylons spring from.</summary>
-    public NacelleMount NacelleMount { get; set; } = NacelleMount.Widest;
+    public HullMount NacelleMount { get; set; } = HullMount.Widest;
 
     /// <summary>Whether the pods read as thrusters or as warp nacelles.</summary>
     public NacelleStyle NacelleStyle { get; set; } = NacelleStyle.Thruster;

@@ -63,7 +63,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public IReadOnlyList<SilhouetteGroupViewModel> SilhouetteGroups { get; } =
         ShipSilhouette.Groups.Select(g => new SilhouetteGroupViewModel(g)).ToArray();
     public IReadOnlyList<HullArrangement> HullArrangements { get; } = Enum.GetValues<HullArrangement>();
-    public IReadOnlyList<NacelleMount> NacelleMounts { get; } = Enum.GetValues<NacelleMount>();
+    public IReadOnlyList<HullMount> HullMounts { get; } = Enum.GetValues<HullMount>();
     public IReadOnlyList<NacelleStyle> NacelleStyles { get; } = Enum.GetValues<NacelleStyle>();
 
     /// <summary>Swatches taken from the reference voxel-ship art style: a cool greyscale ramp for
@@ -140,6 +140,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool HasSecondaryHulls => IsComposite || _parameters.HullCount >= 3;
 
     public float PrimaryHullFraction { get => _parameters.PrimaryHullFraction; set { _parameters.PrimaryHullFraction = value; OnPropertyChanged(); Rebuild(); } }
+    public float PrimaryHullBreadth { get => _parameters.PrimaryHullBreadth; set { _parameters.PrimaryHullBreadth = value; OnPropertyChanged(); Rebuild(); } }
+    public float SecondaryHullBreadth { get => _parameters.SecondaryHullBreadth; set { _parameters.SecondaryHullBreadth = value; OnPropertyChanged(); Rebuild(); } }
+    public float NeckLength { get => _parameters.NeckLength; set { _parameters.NeckLength = value; OnPropertyChanged(); Rebuild(); } }
     public float SecondaryHullDrop { get => _parameters.SecondaryHullDrop; set { _parameters.SecondaryHullDrop = value; OnPropertyChanged(); Rebuild(); } }
     public float SecondaryHullLength { get => _parameters.SecondaryHullLength; set { _parameters.SecondaryHullLength = value; OnPropertyChanged(); Rebuild(); } }
     public float HullSpacing { get => _parameters.HullSpacing; set { _parameters.HullSpacing = value; OnPropertyChanged(); Rebuild(); } }
@@ -156,6 +159,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public float WingSpan { get => _parameters.WingSpan; set { _parameters.WingSpan = value; OnPropertyChanged(); Rebuild(); } }
     public float WingSweepDegrees { get => _parameters.WingSweepDegrees; set { _parameters.WingSweepDegrees = value; OnPropertyChanged(); Rebuild(); } }
     public float WingDihedralDegrees { get => _parameters.WingDihedralDegrees; set { _parameters.WingDihedralDegrees = value; OnPropertyChanged(); Rebuild(); } }
+    public float WingChord { get => _parameters.WingChord; set { _parameters.WingChord = value; OnPropertyChanged(); Rebuild(); } }
+    public float WingTaper { get => _parameters.WingTaper; set { _parameters.WingTaper = value; OnPropertyChanged(); Rebuild(); } }
+    public float WingThickness { get => _parameters.WingThickness; set { _parameters.WingThickness = value; OnPropertyChanged(); Rebuild(); } }
+    public float WingPosition { get => _parameters.WingPosition; set { _parameters.WingPosition = value; OnPropertyChanged(); Rebuild(); } }
+    public HullMount WingMount { get => _parameters.WingMount; set { _parameters.WingMount = value; OnPropertyChanged(); Rebuild(); } }
     public bool WingtipCannons { get => _parameters.WingtipCannons; set { _parameters.WingtipCannons = value; OnPropertyChanged(); Rebuild(); } }
     public float CannonSize { get => _parameters.CannonSize; set { _parameters.CannonSize = value; OnPropertyChanged(); Rebuild(); } }
 
@@ -175,7 +183,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool TowerDomes { get => _parameters.TowerDomes; set { _parameters.TowerDomes = value; OnPropertyChanged(); Rebuild(); } }
 
     public bool Nacelles { get => _parameters.Nacelles; set { _parameters.Nacelles = value; OnPropertyChanged(); Rebuild(); } }
-    public NacelleMount NacelleMount { get => _parameters.NacelleMount; set { _parameters.NacelleMount = value; OnPropertyChanged(); Rebuild(); } }
+    public HullMount NacelleMount { get => _parameters.NacelleMount; set { _parameters.NacelleMount = value; OnPropertyChanged(); Rebuild(); } }
     public NacelleStyle NacelleStyle { get => _parameters.NacelleStyle; set { _parameters.NacelleStyle = value; OnPropertyChanged(); Rebuild(); } }
     public float PylonChord { get => _parameters.PylonChord; set { _parameters.PylonChord = value; OnPropertyChanged(); Rebuild(); } }
     public bool Deflector { get => _parameters.Deflector; set { _parameters.Deflector = value; OnPropertyChanged(); Rebuild(); } }
@@ -300,12 +308,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
         p.KeelFlatness = Drift(p.KeelFlatness, 0f, 1f);
         p.HullSpacing = Drift(p.HullSpacing, 0.1f, 6f);
         p.PrimaryHullFraction = Drift(p.PrimaryHullFraction, 0.2f, 0.8f);
+        p.PrimaryHullBreadth = Drift(p.PrimaryHullBreadth, 0.3f, 1.5f);
+        p.SecondaryHullBreadth = Drift(p.SecondaryHullBreadth, 0.3f, 1.5f);
+        p.NeckLength = Drift(p.NeckLength, 0f, 0.4f);
         p.SecondaryHullDrop = Drift(p.SecondaryHullDrop, 0.2f, 4f);
         p.SecondaryHullLength = Drift(p.SecondaryHullLength, 0.25f, 1f);
 
         p.WingSpan = Drift(p.WingSpan, 0.5f, 36f);
         p.WingSweepDegrees = Drift(p.WingSweepDegrees, -30f, 85f);
         p.WingDihedralDegrees = Drift(p.WingDihedralDegrees, -60f, 60f);
+        p.WingChord = Drift(p.WingChord, 0.2f, 3f);
+        p.WingTaper = Drift(p.WingTaper, 0f, 1f);
+        p.WingThickness = Drift(p.WingThickness, 0.2f, 3f);
+        p.WingPosition = Drift(p.WingPosition, 0.3f, 0.8f);
         p.CannonSize = Drift(p.CannonSize, 0.2f, 4f);
 
         p.CockpitSize = Drift(p.CockpitSize, 0.15f, 4f);
@@ -420,7 +435,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         // Straddle both mounting idioms: slung underneath, or raised and swept back.
         _parameters.NacelleRise = -1.2f + (float)_random.NextDouble() * 2.6f;
         _parameters.NacelleSweep = (float)_random.NextDouble() * 0.4f;
-        _parameters.NacelleMount = NacelleMounts[_random.Next(NacelleMounts.Count)];
+        _parameters.NacelleMount = HullMounts[_random.Next(HullMounts.Count)];
         _parameters.NacelleStyle = _random.NextDouble() < 0.4 ? NacelleStyle.Warp : NacelleStyle.Thruster;
         _parameters.PylonChord = 0.6f + (float)_random.NextDouble() * 2.4f;
 
@@ -434,7 +449,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _parameters.SecondaryHullShape = _random.NextDouble() < 0.6 ? HullShape.Spindle : HullShape.Dart;
             _parameters.WingStyle = WingStyle.None;
             _parameters.Nacelles = true;
-            _parameters.NacelleMount = NacelleMount.Secondary;
+            _parameters.NacelleMount = HullMount.Secondary;
             _parameters.NacelleStyle = NacelleStyle.Warp;
             _parameters.NacelleRise = 0.8f + (float)_random.NextDouble() * 1.6f;
             _parameters.PylonChord = 2f + (float)_random.NextDouble() * 2.5f;

@@ -43,9 +43,9 @@ public sealed class EnumLabelConverter : IValueConverter
         [HullArrangement.Parallel] = "Parallèles",
         [HullArrangement.Composite] = "Soucoupe + ingénierie",
 
-        [NacelleMount.Widest] = "Auto",
-        [NacelleMount.Primary] = "Coque avant",
-        [NacelleMount.Secondary] = "Coque arrière",
+        [HullMount.Widest] = "Auto",
+        [HullMount.Primary] = "Coque avant",
+        [HullMount.Secondary] = "Coque arrière",
 
         [NacelleStyle.Thruster] = "Propulseur",
         [NacelleStyle.Warp] = "Warp",

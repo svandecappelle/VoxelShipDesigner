@@ -107,6 +107,27 @@
                 <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="4" Value="{Binding SecondaryHullDrop}" Margin="0,0,0,10"
                         ToolTip="À quelle distance la coque d'ingénierie est suspendue sous la soucoupe." />
 
+                <Grid Margin="0,0,0,4">
+                    <TextBlock Text="Largeur coque avant" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding PrimaryHullBreadth, StringFormat='{}{0:0.00}×'}" />
+                </Grid>
+                <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.3" Maximum="1.5" Value="{Binding PrimaryHullBreadth}" Margin="0,0,0,10"
+                        ToolTip="Section de la coque avant. En dessous de la moitié elle devient une tête plutôt qu'une soucoupe." />
+
+                <Grid Margin="0,0,0,4">
+                    <TextBlock Text="Largeur coque arrière" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding SecondaryHullBreadth, StringFormat='{}{0:0.00}×'}" />
+                </Grid>
+                <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.3" Maximum="1.5" Value="{Binding SecondaryHullBreadth}" Margin="0,0,0,10"
+                        ToolTip="Section de la coque arrière. 0,82 est la proportion Starfleet ; au-dessus de 1 le corps devient plus large que la coque avant." />
+
+                <Grid Margin="0,0,0,4">
+                    <TextBlock Text="Longueur du col" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding NeckLength, StringFormat='{}{0:P0}'}" />
+                </Grid>
+                <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="0.4" Value="{Binding NeckLength}" Margin="0,0,0,10"
+                        ToolTip="Écarte les deux coques. À zéro elles se recouvrent et se joignent par une lame dorsale ; au-delà elles se séparent et la jonction devient un boom." />
+
                 <CheckBox Content="Déflecteur" IsChecked="{Binding Deflector}" Margin="0,0,0,10"
                           ToolTip="Le grand disque émissif encastré dans la proue de la coque d'ingénierie." />
             </StackPanel>
@@ -211,6 +232,47 @@
             <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="-60" Maximum="60" Value="{Binding WingDihedralDegrees}" Margin="0,0,0,12"
                     ToolTip="Négatif fait plonger les bouts d'aile, positif les relève. La flèche déplace le bout vers l'arrière ; le dièdre le déplace vers le bas." />
 
+            <Grid Margin="0,0,0,4">
+                <TextBlock Text="Corde" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding WingChord, StringFormat='{}{0:0.00}×'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="3" Value="{Binding WingChord}" Margin="0,0,0,10"
+                    ToolTip="Profondeur de l'aile d'avant en arrière. C'est ce qui sépare une aile d'un delta : au-dessus de deux, la surface est une plaque large." />
+
+            <Grid Margin="0,0,0,4">
+                <TextBlock Text="Effilement" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding WingTaper, StringFormat='{}{0:P0}'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="1" Value="{Binding WingTaper}" Margin="0,0,0,10"
+                    ToolTip="Part de la corde perdue au bout. À zéro l'aile garde sa largeur jusqu'au bout ; à un elle se ferme en pointe." />
+
+            <Grid Margin="0,0,0,4">
+                <TextBlock Text="Épaisseur" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding WingThickness, StringFormat='{}{0:0.00}×'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="3" Value="{Binding WingThickness}" Margin="0,0,0,10"
+                    ToolTip="Indépendante de la coque. Par défaut l'épaisseur suivait la hauteur de coque, si bien qu'élargir le corps épaississait les ailes avec lui." />
+
+            <Grid Margin="0,0,0,4">
+                <TextBlock Text="Position" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding WingPosition, StringFormat='{}{0:P0}'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.3" Maximum="0.8" Value="{Binding WingPosition}" Margin="0,0,0,10"
+                    ToolTip="Où les ailes rejoignent la coque, de la proue à la poupe. La graine en fait toujours varier un peu autour de cette valeur." />
+
+            <TextBlock Text="Ancrage" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,4"
+                       Visibility="{Binding IsComposite, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <ListBox Style="{StaticResource SegmentedListBoxStyle}" ItemsSource="{Binding HullMounts}"
+                     SelectedItem="{Binding WingMount}" Margin="0,0,0,12"
+                     Visibility="{Binding IsComposite, Converter={StaticResource BooleanToVisibilityConverter}}"
+                     ToolTip="Sur quelle coque les ailes s'attachent. Des ailes plantées dans une tête trop petite pour les tenir se détachent et disparaissent.">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Converter={StaticResource EnumLabelConverter}}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                 <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding WingtipCannons}" Margin="0,0,8,0" />
                 <TextBlock Text="Canons en bout d'aile" FontSize="10.5" Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
@@ -309,7 +371,7 @@
             </StackPanel>
 
             <TextBlock Text="Ancrage" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
-            <ListBox Style="{StaticResource SegmentedListBoxStyle}" ItemsSource="{Binding NacelleMounts}"
+            <ListBox Style="{StaticResource SegmentedListBoxStyle}" ItemsSource="{Binding HullMounts}"
                      SelectedItem="{Binding NacelleMount}" Margin="0,0,0,10"
                      ToolTip="Sur quelle coque partent les pylônes. Sur un vaisseau à soucoupe, « coque arrière » est la disposition Starfleet.">
                 <ListBox.ItemTemplate>
