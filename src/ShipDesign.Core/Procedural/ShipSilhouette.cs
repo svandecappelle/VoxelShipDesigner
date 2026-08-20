@@ -326,6 +326,88 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.GreebleDensity = 0.3f;
             }),
 
+        Of(StarWars, "Chasseur TIE",
+            "Bille de cockpit entre deux panneaux hexagonaux dressés de chant",
+            p =>
+            {
+                p.HullClass = HullClass.Fighter;
+                p.HullArrangement = HullArrangement.Parallel;
+                p.HullCount = 1;
+
+                // A ball, as near as an elongated planform gets to one. The length is floored at
+                // forty voxels by the grower, so roundness has to come from meeting that floor with
+                // the beam and the depth rather than from shortening the hull below it.
+                p.HullShape = HullShape.Spindle;
+                p.Length = 6f;
+                p.Beam = 6f;
+                p.Depth = 5.6f;
+                p.Taper = 0.35f;
+                p.KeelFlatness = 0f;
+                p.Decks = 1;
+
+                // Panels rather than wings: plates standing on edge, held clear of the ball on short
+                // struts. Taper cuts their corners into the hexagon.
+                p.WingStyle = WingStyle.Panel;
+                p.WingSpan = 3f;
+                p.WingChord = 2f;
+                p.WingTaper = 0.72f;
+                p.WingThickness = 0.5f;
+                p.WingSweepDegrees = 0f;
+                p.WingtipCannons = false;
+
+                p.EngineCount = 2;
+                p.EngineStyle = EngineStyle.Standard;
+                p.CockpitStyle = CockpitStyle.Bubble;
+                p.CockpitSize = 1.5f;
+
+                p.Superstructure = false;
+                p.DorsalSpine = false;
+                p.Nacelles = false;
+                p.Deflector = false;
+                p.TurretCount = 0;
+                p.GreebleDensity = 0.35f;
+            }),
+
+        Of(StarWars, "Intercepteur TIE",
+            "Même bille, panneaux en dague inclinés vers l'avant et pointes découpées",
+            p =>
+            {
+                p.HullClass = HullClass.Fighter;
+                p.HullArrangement = HullArrangement.Parallel;
+                p.HullCount = 1;
+                p.HullShape = HullShape.Spindle;
+                p.Length = 6f;
+                p.Beam = 6f;
+                p.Depth = 5.6f;
+                p.Taper = 0.45f;
+                p.KeelFlatness = 0f;
+                p.Decks = 1;
+
+                // The same two settings that shape the fighter's panel, wound the other way: cut
+                // hard enough that the plate closes to points, and canted so the top leans back.
+                // Nothing else separates the two ships, which is exactly right -- nothing else
+                // separates them on screen either.
+                p.WingStyle = WingStyle.Panel;
+                p.WingSpan = 3.4f;
+                p.WingChord = 2.3f;
+                p.WingTaper = 0.96f;
+                p.WingThickness = 0.45f;
+                p.WingSweepDegrees = 34f;
+                p.WingtipCannons = false;
+
+                p.EngineCount = 2;
+                p.EngineStyle = EngineStyle.Standard;
+                p.CockpitStyle = CockpitStyle.Bubble;
+                p.CockpitSize = 1.4f;
+
+                p.Superstructure = false;
+                p.DorsalSpine = false;
+                p.Nacelles = false;
+                p.Deflector = false;
+                p.TurretCount = 0;
+                p.GreebleDensity = 0.3f;
+            }),
+
         Of(Archetypes, "Chasseur",
             "Coque en dard, ailes en flèche, pods de propulsion suspendus sous les ailes",
             p =>

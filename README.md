@@ -77,6 +77,19 @@ de proie**, klingon et romulien.
 
 ![Silhouettes Star Trek](docs/images/08-star-trek.png)
 
+Les deux TIE ont demandé une planforme d'aile à part, `Panneaux`. Toutes les autres bâtissent une
+surface sur laquelle le vaisseau vole, couchée dans l'horizontale ou près d'elle. Celle-ci est un
+**mur** : les plaques sont verticales, tenues à distance de la coque par de courtes entretoises, et
+aucune combinaison des autres n'y menait — une dérive sort du pont, et une aile à soixante degrés de
+dièdre reste une aile inclinée, pas un panneau dressé à côté du vaisseau.
+
+![TIE](docs/images/11-tie.png)
+
+Le contour du panneau est **une seule famille de formes** plutôt que deux : couper les coins d'un
+rectangle par une diagonale donne un carré à un bout de l'effilement, un hexagone au milieu et une
+dague à l'autre. C'est toute la différence entre le chasseur et l'intercepteur, et elle coûte un
+paramètre qui existait déjà au lieu d'un nouveau.
+
 L'oiseau de proie klingon a demandé huit réglages que le générateur n'avait pas, et ce sont eux qui
 rendent la silhouette possible plutôt qu'approximative :
 
@@ -116,6 +129,8 @@ constructions doivent donner le même cube, et c'est vérifié.
 | Star Trek | Croiseur Starfleet | Soucoupe + coque d'ingénierie reliées par un col, nacelles warp sur pylônes en lame, déflecteur |
 | Star Wars | Destroyer impérial | Coin plat à quille plate, passerelle tout à l'arrière, dômes senseurs |
 | Star Wars | Chasseur X | Fuselage court, quatre ailerons en croix, canons en bout d'aile |
+| Star Wars | Chasseur TIE | Bille de cockpit entre deux panneaux hexagonaux dressés de chant |
+| Star Wars | Intercepteur TIE | Même bille, panneaux en dague inclinés vers l'avant |
 | Archétypes | Chasseur | Coque fine, ailes en flèche, verrière bulle |
 | Archétypes | Cargo lourd | Corps cubique, tourelle massive, mât d'antenne |
 | Archétypes | Catamaran | Deux coques parallèles reliées par des entretoises |

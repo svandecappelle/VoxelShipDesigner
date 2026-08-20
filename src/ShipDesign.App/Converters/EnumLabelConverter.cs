@@ -22,6 +22,7 @@ public sealed class EnumLabelConverter : IValueConverter
         [WingStyle.Delta] = "Delta",
         [WingStyle.TwinFin] = "Ailerons",
         [WingStyle.Cross] = "Croix",
+        [WingStyle.Panel] = "Panneaux",
 
         [EngineStyle.Standard] = "Standard",
         [EngineStyle.Ring] = "Anneau",

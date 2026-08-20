@@ -1668,7 +1668,7 @@ public static class VoxelShipGrower
         // Rise per voxel of span. The cross planform is left out of it: its four arms already splay
         // above and below the axis by construction, and adding a second vertical angle to that would
         // tilt the whole X rather than droop anything. A vertical fin has no dihedral either.
-        var dihedral = p.WingStyle is WingStyle.Cross or WingStyle.TwinFin
+        var dihedral = p.WingStyle is WingStyle.Cross or WingStyle.TwinFin or WingStyle.Panel
             ? 0f
             : MathF.Tan(Math.Clamp(p.WingDihedralDegrees, -MaxWingDihedralDegrees, MaxWingDihedralDegrees) * MathF.PI / 180f);
 
@@ -1677,6 +1677,11 @@ public static class VoxelShipGrower
             WingStyle.Delta => (0.06f, 0.34f, maxHH * 0.5f),
             WingStyle.TwinFin => (0.16f, 0.20f, maxHH * 0.42f),
             WingStyle.Cross => (0.10f, 0.18f, maxHH * 0.30f),
+
+            // A panel is deep fore-and-aft and barely thick: it is a plate seen edge-on from ahead
+            // and a wall seen from the side, which is the opposite of every other entry here.
+            WingStyle.Panel => (0f, 0.55f, maxHH * 0.16f),
+
             _ => (0f, 0.26f, maxHH * 0.45f),
         };
 
@@ -1695,6 +1700,12 @@ public static class VoxelShipGrower
         // Spring the wing from the outboard hull's flank, not from the centreline hull's, or on a
         // multi-hull ship the wing root would start buried inside the outrigger.
         var rootHalfWidth = OuterEdge(hulls, Math.Clamp(centerZ, 0, len - 1));
+
+        if (p.WingStyle == WingStyle.Panel)
+        {
+            GrowPanels(grid, p, env, Reach, centerZ, rootHalfWidth, span, rootChord, thick0, sweep, len);
+            return reached.Values.Select(r => (r.X, r.Y, r.Z)).ToList();
+        }
 
         for (var offset = 0; offset <= span; offset++)
         {
@@ -1785,6 +1796,69 @@ public static class VoxelShipGrower
         }
 
         return reached.Values.Select(r => (r.X, r.Y, r.Z)).ToList();
+    }
+
+    /// <summary>
+    /// The pair of plates, and the struts that hold them off the hull.
+    ///
+    /// Built as a wall rather than as a surface: the plate occupies one span of X and the whole of
+    /// its own Y and Z, where every other planform occupies one span of Y and the whole of X and Z.
+    ///
+    /// Its outline is one family of shapes rather than two: cutting the corners off a rectangle by a
+    /// diagonal gives a square at one end of the taper, a hexagon in the middle and a diamond at the
+    /// other. That is the difference between a fighter's panel and an interceptor's dagger, and it
+    /// costs one parameter that already existed rather than a new one.
+    /// </summary>
+    private static void GrowPanels(
+        VoxelGrid grid, ShipParameters p, Envelope env, Action<int, int, int, int, int> reach,
+        int centerZ, int rootHalfWidth, int span, int rootChord, int thickness, float sweep, int len)
+    {
+        var taper = Math.Clamp(p.WingTaper, 0f, 1f);
+
+        // As tall as it is deep. A TIE's panel is roughly square in its own plane, and deriving the
+        // height from the chord keeps it that way at every size instead of adding a knob whose only
+        // sane value would be "the same as the other one".
+        var halfHeight = Math.Max(2, rootChord);
+
+        // The strut, from the hull's flank out to the plate. Short and square, and built first so
+        // the plate has something to land on -- the plate is the only part of this that would
+        // otherwise be floating, and the fragment sweep deletes floating parts without a word.
+        var strut = Math.Max(1, thickness);
+        for (var x = Math.Max(0, rootHalfWidth - 1); x <= rootHalfWidth + span; x++)
+        for (var dy = -strut; dy <= strut; dy++)
+        for (var dz = -strut; dz <= strut; dz++)
+        {
+            var z = centerZ + dz;
+            if (z < 0 || z >= len) continue;
+            grid.SetMirrored(x, env.CentreY + dy, z, VoxelMaterial.Hull);
+        }
+
+        var plateX = rootHalfWidth + span;
+
+        for (var dx = 0; dx < Math.Max(1, thickness); dx++)
+        for (var dy = -halfHeight; dy <= halfHeight; dy++)
+        for (var dz = -rootChord; dz <= rootChord; dz++)
+        {
+            // The corner cut. At taper 0 the threshold is 2, which no point reaches, so the plate is
+            // a rectangle; at taper 1 it is 1 and the plate closes to a diamond.
+            var corner = MathF.Abs(dy) / halfHeight + MathF.Abs(dz) / (float)rootChord;
+            if (corner > 1f + (1f - taper)) continue;
+
+            // Sweep cants the plate instead of trailing it: the top leans aft and the bottom
+            // forward, which is what separates an interceptor's raked dagger from a flat hexagon.
+            var z = centerZ + dz + (int)MathF.Round(sweep * dy);
+            if (z < 0 || z >= len) continue;
+
+            // The rim is darker, which is what makes a flat plate read as a panel in a frame rather
+            // than as a slab -- there is no other relief on it to catch the light.
+            var onRim = corner > (1f + (1f - taper)) - 1.2f;
+            grid.SetMirrored(plateX + dx, env.CentreY + dy, z,
+                onRim ? VoxelMaterial.HullDark : VoxelMaterial.Hull);
+        }
+
+        // The tip is the middle of the plate's outer face, so a marker or a gun seated on it sits on
+        // solid material rather than in the notch a cut corner leaves.
+        reach(0, span, plateX, env.CentreY, centerZ);
     }
 
     /// <summary>
