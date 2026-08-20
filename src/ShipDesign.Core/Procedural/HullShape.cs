@@ -108,7 +108,8 @@ public static class HullShapeProfile
             // outline stops narrowing, which is what carries the two prongs forward with parallel
             // outer edges instead of tapering them to a point; behind the stern station it stops
             // too, which squares off the transom the engine bank has to span.
-            HullShape.SlottedDisc => Circle(Math.Clamp(u, BowStation, SternStation)),
+            HullShape.SlottedDisc => Circle(Math.Clamp(u, BowStation, SternStation))
+                                    * (u < BowStation ? 0.80f + 0.20f * (u / BowStation) : 1f),
 
             HullShape.Slab => u < 0.1f
                 ? 0.55f + 0.45f * (u / 0.1f)

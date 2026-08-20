@@ -209,6 +209,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public float CockpitBoom { get => _parameters.CockpitBoom; set { _parameters.CockpitBoom = value; OnPropertyChanged(); Rebuild(); } }
     public float DiscTerracing { get => _parameters.DiscTerracing; set { _parameters.DiscTerracing = value; OnPropertyChanged(); Rebuild(); } }
     public float DiscRim { get => _parameters.DiscRim; set { _parameters.DiscRim = value; OnPropertyChanged(); Rebuild(); } }
+    public float DiscHub { get => _parameters.DiscHub; set { _parameters.DiscHub = value; OnPropertyChanged(); Rebuild(); } }
 
     /// <summary>The disc controls only apply to a disc planform, and the boom only to a side pod;
     /// both sets of sliders follow.</summary>
@@ -439,6 +440,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         p.GreebleDensity = Drift(p.GreebleDensity, 0f, 1f);
         p.DiscTerracing = Drift(p.DiscTerracing, 0f, 1f);
         p.DiscRim = Drift(p.DiscRim, 0f, 1.5f);
+        p.DiscHub = Drift(p.DiscHub, 0f, 2.5f);
         p.CockpitBoom = Drift(p.CockpitBoom, 0.2f, 4f);
         p.WheelHubSize = Drift(p.WheelHubSize, 0.2f, 3f);
 

@@ -62,6 +62,7 @@ public static class ShipParameterLimits
 
         [nameof(ShipParameters.DiscTerracing)] = new(0, 1),
         [nameof(ShipParameters.DiscRim)] = new(0, 1.5),
+        [nameof(ShipParameters.DiscHub)] = new(0, 2.5),
 
         [nameof(ShipParameters.GreebleDensity)] = new(0, 1),
         [nameof(ShipParameters.Encrustation)] = new(0, 1),

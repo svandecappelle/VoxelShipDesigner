@@ -278,6 +278,17 @@ public sealed class ShipParameters
     /// </summary>
     public float DiscRim { get; set; }
 
+    /// <summary>
+    /// Size of the raised platform at a disc's centre, as a multiple of its default.
+    ///
+    /// Its shape follows <see cref="DiscTerracing"/> rather than having a knob of its own, because
+    /// it is the same question asked at the middle of the hull: a saucer's bridge is a stepped dome
+    /// on a hull that is itself a staircase, and a freighter's is a flat platform on a hull that is
+    /// otherwise flat. One of those two answers being unreachable was the last thing keeping the
+    /// dorsal from reading as organised.
+    /// </summary>
+    public float DiscHub { get; set; } = 1f;
+
     public bool Greebles { get; set; } = true;
     public float GreebleDensity { get; set; } = 0.5f;
     public int TurretCount { get; set; } = 4;

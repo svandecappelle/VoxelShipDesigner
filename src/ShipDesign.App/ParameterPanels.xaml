@@ -48,6 +48,13 @@
                 </Grid>
                 <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="1" Value="{Binding DiscTerracing}" Margin="0,0,0,10"
                         ToolTip="À fond, le disque monte en marches régulières du bord vers le centre : c'est une soucoupe. À zéro il reste plat, et tout le relief passe dans la jante et le moyeu." />
+
+                <Grid Margin="0,0,0,4">
+                    <TextBlock Text="Moyeu" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding DiscHub, StringFormat='{}{0:0.00}×'}" />
+                </Grid>
+                <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="2.5" Value="{Binding DiscHub}" Margin="0,0,0,10"
+                        ToolTip="La plateforme centrale. Sa forme suit les terrasses : dôme en marches sur une soucoupe, plateforme plate sur un disque plat." />
             </StackPanel>
 
             <StackPanel Visibility="{Binding IsWheel, Converter={StaticResource BooleanToVisibilityConverter}}"

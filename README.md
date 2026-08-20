@@ -105,6 +105,14 @@ une **jante** au bord et un moyeu au centre. `Terrasses concentriques` dose l'es
 la bande, et les deux ensemble font passer le dessus d'un champ de plaques sans hiérarchie à quelque
 chose d'organisé : jante, nervures radiales, moyeu.
 
+`Moyeu` complète la paire, et sa **forme suit les terrasses** plutôt que d'avoir son bouton propre :
+c'est la même question posée au milieu de la coque. Le pont d'une soucoupe est un dôme en marches sur
+une coque qui est elle-même un escalier ; celui d'un cargo est une plateforme plate sur un pont plat.
+Et sous la jante court un **sillon sombre en creux** : une bande surélevée seule se lit comme une
+coque qui s'épaissit au bord, ce qui la fait lire comme une jante est le trait d'ombre juste en
+dedans, et sur une surface aussi plate rien d'autre n'en projette. Mesuré du bord vers le centre, le
+pont donne 10 à la jante, 9 dans le sillon, 11-14 sur le champ plat, 19-20 sur le moyeu.
+
 La densité de greebles suit la même logique et descend à 0,3. Ce n'est pas une économie de voxels :
 la jante, les nervures et le moyeu **sont** l'organisation du vaisseau, et des greebles à la densité
 qu'un cargo prendrait autrement les enterrent sous une couche uniforme de bric-à-brac.

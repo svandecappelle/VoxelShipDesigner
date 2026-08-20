@@ -353,6 +353,10 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.DiscTerracing = 0.15f;
                 p.DiscRim = 0.9f;
 
+                // A wide flat pad rather than a dome: the quad turret stands on a platform, and at
+                // this terracing the hub comes out flat-topped by itself.
+                p.DiscHub = 1.5f;
+
                 p.WingStyle = WingStyle.None;
 
                 // One wide slot rather than a row of bells.

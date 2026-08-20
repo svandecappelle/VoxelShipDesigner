@@ -1389,6 +1389,14 @@ public static class VoxelShipGrower
         // stays a band at any size.
         const float rimWidth = 0.13f;
 
+        // And a sunken channel immediately inside it. A raised band alone reads as a hull that got
+        // thicker at the edge; what makes it read as a rim is the shadow line just inboard, and on
+        // a surface this flat there is nothing else to cast one.
+        const float grooveWidth = 0.07f;
+
+        var hub = Math.Clamp(p.DiscHub, 0f, 2.5f);
+        var hubRadius = 0.22f * hub;
+
         const int ribCount = 12;
         const float ribFraction = 0.34f;
         var ribHeight = Math.Max(1, detail);
@@ -1435,12 +1443,27 @@ public static class VoxelShipGrower
                 var onRib = spoke - MathF.Floor(spoke) < ribFraction && r > 0.25f;
                 if (onRib) raise += ribHeight;
 
-                // Bridge dome on the crown, itself stepped rather than smooth.
-                if (r < 0.22f)
+                // The platform at the centre. Stepped where the disc is terraced and flat where
+                // it is not -- the same question the rest of the hull answers, asked at the middle:
+                // a saucer's bridge is a dome on a staircase, a freighter's is a flat pad on a flat
+                // deck, and blending between them is what the terracing setting already means.
+                if (hubRadius > 0f && r < hubRadius)
                 {
-                    var domeTier = (int)((1f - r / 0.22f) * 3f);
-                    raise += domeTier * Math.Max(1, domeHeight / 3);
+                    // Quantised to a tier *before* the blend, not after. Blending the continuous
+                    // value and rounding the result is not the same function: it rounds where the
+                    // original truncated, and a saucer's dome came out a step taller in places --
+                    // 49 voxels on the Starfleet cruiser, 132 on the plain saucer, which is exactly
+                    // the kind of drift a fingerprint exists to catch and an eye never would.
+                    var stepped = (int)((1f - r / hubRadius) * 3f);
+                    var hubTier = (int)MathF.Round(stepped * terracing + 3f * (1f - terracing));
+                    raise += hubTier * Math.Max(1, domeHeight / 3);
                 }
+
+                // The groove is painted on the bare surface rather than built: cutting into a hull
+                // this thin risks opening it, and a dark ring reads as a recess under any light
+                // because the rim beside it is genuinely higher.
+                if (rimHeight > 0 && raise == 0 && r > 1f - rimWidth - grooveWidth && r <= 1f - rimWidth)
+                    grid.SetMirrored(x, surface, z, VoxelMaterial.HullDark);
 
                 if (raise <= 0) continue;
 
