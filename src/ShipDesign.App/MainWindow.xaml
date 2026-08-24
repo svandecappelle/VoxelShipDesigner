@@ -10,6 +10,15 @@
         Background="{StaticResource BgDeepBrush}"
         FontFamily="{StaticResource MonoFont}"
         Foreground="{StaticResource TextPrimaryBrush}">
+    <Window.InputBindings>
+        <!-- On the window rather than on the sculpt panel: the hand that has just drawn something is
+             on the viewport, and a shortcut that only worked while a small panel had focus would be
+             a shortcut nobody could reach. -->
+        <KeyBinding Modifiers="Control" Key="Z" Command="{Binding UndoCommand}" />
+        <KeyBinding Modifiers="Control" Key="Y" Command="{Binding RedoCommand}" />
+        <KeyBinding Modifiers="Control+Shift" Key="Z" Command="{Binding RedoCommand}" />
+    </Window.InputBindings>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -317,12 +326,93 @@
                 <Border Style="{StaticResource HudPanelStyle}" Padding="10,9"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16,0,16,96">
                     <StackPanel Orientation="Horizontal">
+                        <ToggleButton Content="✎ SCULPTER" Style="{StaticResource SculptToggleStyle}"
+                                      IsChecked="{Binding Sculpting}" Padding="12,8" Margin="0,0,8,0"
+                                      ToolTip="Poser, effacer et peindre des voxels à la main sur le vaisseau. Pendant ce temps le clic gauche appartient à la brosse et l'orbite passe au clic droit." />
                         <Button Content="◉ RENDU STUDIO" Style="{StaticResource SecondaryButtonStyle}"
                                 Click="OnOpenStudio" Padding="12,8"
                                 ToolTip="Ouvre une vue séparée avec occlusion ambiante et halo composité" />
                         <Button Content="EXPORTER .GLB" Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding ExportCommand}" FontSize="11.5" Padding="14,8" Margin="8,0,0,0"
                                 ToolTip="Le fichier .glb s'importe directement dans Unity : glissez-le dans votre dossier Assets" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Sculpt tools, over the viewport rather than in a panel: they act on the ship in
+                     front of them, and the pointer never has to leave it. Folded away entirely when
+                     the brush is off, since none of it means anything then. -->
+                <!-- Cleared of the view toolbar above it, and held to a fixed width: the material
+                     row is a wrap panel, and left to size itself it stretched the panel across a
+                     third of the viewport rather than wrapping into two lines. -->
+                <Border Style="{StaticResource HudPanelStyle}" Padding="11,9"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,60,0,0"
+                        Visibility="{Binding Sculpting, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Width="204">
+
+                        <TextBlock Text="SCULPTURE" FontFamily="{StaticResource DisplayFont}" FontSize="11"
+                                   FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}"
+                                   Margin="0,0,0,8" />
+
+                        <ListBox Style="{StaticResource SegmentedListBoxStyle}" ItemsSource="{Binding SculptTools}"
+                                 SelectedItem="{Binding SculptTool}" Margin="0,0,0,9">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource EnumLabelConverter}}"
+                                               FontSize="10" HorizontalAlignment="Center" Margin="2,1" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Text="Matière" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5" />
+                        <ListBox Style="{StaticResource SegmentedListBoxStyle}" ItemsSource="{Binding SculptMaterials}"
+                                 SelectedItem="{Binding SculptMaterial}" Margin="0,0,0,9">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource EnumLabelConverter}}"
+                                               FontSize="9.5" HorizontalAlignment="Center" Margin="2,1" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Grid Margin="0,0,0,3">
+                            <TextBlock Text="Brosse" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                            <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                       Text="{Binding SculptRadius, StringFormat='{}{0} vx'}" />
+                        </Grid>
+                        <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="1" Maximum="5"
+                                Value="{Binding SculptRadius}" TickFrequency="1" IsSnapToTickEnabled="True"
+                                Margin="0,0,0,9"
+                                ToolTip="Rayon en voxels. Au-delà de 1, la brosse ne touche que ce qui doit l'être : poser ne remplit que le vide, effacer et peindre ne touchent que la matière." />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
+                            <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding SculptMirror}"
+                                      Margin="0,0,8,0" />
+                            <TextBlock Text="Miroir" FontSize="10.5" Foreground="{StaticResource TextDimBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <Grid Margin="0,0,0,8">
+                            <TextBlock Text="RETOUCHES" Style="{StaticResource HudLabelStyle}" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding SculptCount}" Style="{StaticResource HudValueStyle}" />
+                        </Grid>
+
+                        <!-- Words rather than arrow glyphs: the mono face the application is set
+                             in has no ↶ or ↷, and what it drew instead was three empty boxes. -->
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="ANNULER" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding UndoCommand}" FontSize="9.5" Padding="0,6" Margin="0,0,3,0"
+                                    ToolTip="Annuler la dernière retouche (Ctrl+Z). Couvre aussi la perte du calque quand une silhouette ou un fichier remplace le vaisseau." />
+                            <Button Grid.Column="1" Content="RÉTABLIR" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding RedoCommand}" FontSize="9.5" Padding="0,6" Margin="3,0,0,0"
+                                    ToolTip="Rétablir (Ctrl+Y)" />
+                        </Grid>
+                        <Button Content="TOUT EFFACER" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding ClearSculptCommand}" FontSize="9.5" Padding="0,6"
+                                ToolTip="Effacer toute la sculpture, en une seule étape annulable" />
                     </StackPanel>
                 </Border>
 

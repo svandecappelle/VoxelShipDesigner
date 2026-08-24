@@ -9,10 +9,21 @@ public static class ProceduralShipBuilder
 {
     public static ModelRoot Build(ShipParameters p) => Build(p, out _);
 
-    public static ModelRoot Build(ShipParameters p, out ShipAnchors anchors)
+    public static ModelRoot Build(ShipParameters p, out ShipAnchors anchors) =>
+        Build(p, BuildVoxels(p, out anchors));
+
+    /// <summary>
+    /// The glTF for a grid that has already been built.
+    ///
+    /// Separated from the grid so the editor can mesh a ship it did not just grow. Meshing is the
+    /// larger half of the work either way -- measured at 122 ms against 81 ms of growth on a
+    /// fighter, and 1249 against 792 on a star destroyer -- so this split is what makes a brush
+    /// stroke cost the mesh and not the whole ship.
+    /// </summary>
+    public static ModelRoot Build(ShipParameters p, VoxelGrid voxels)
     {
         var scene = new SceneBuilder();
-        VoxelMesher.AddToScene(scene, BuildVoxels(p, out anchors), VoxelShipGrower.VoxelSize, p);
+        VoxelMesher.AddToScene(scene, voxels, VoxelShipGrower.VoxelSize, p);
         return scene.ToGltf2();
     }
 
@@ -26,22 +37,43 @@ public static class ProceduralShipBuilder
     /// <summary>The same grid, together with the points the parameter groups attach to. An
     /// overload rather than a signature change: most callers only want the voxels, and threading an
     /// unused <c>out</c> through all of them would be noise.</summary>
-    public static VoxelGrid BuildVoxels(ShipParameters p, out ShipAnchors anchors)
+    public static VoxelGrid BuildVoxels(ShipParameters p, out ShipAnchors anchors) =>
+        Sculpted(p, GrowHull(p, out anchors));
+
+    /// <summary>
+    /// The ship as the generator makes it, before any hand edits.
+    ///
+    /// Exposed for the editor, which holds on to this between strokes: the sculpt changes what is
+    /// laid over the hull and never the hull, so regrowing it for every brush click would be
+    /// several hundred milliseconds spent reproducing the identical grid.
+    /// </summary>
+    public static VoxelGrid GrowHull(ShipParameters p, out ShipAnchors anchors)
     {
         var result = VoxelShipGrower.Grow(p, HullClassPreset.All[p.HullClass]);
         anchors = result.Anchors;
-
-        // The hand edits go on last, and this is the only place they are applied. Everything that
-        // wants a ship comes through here -- the glTF export above, the studio's own mesher, the
-        // presentation sheet, the Unity bundle -- so all of them get the sculpt without knowing it
-        // exists.
-        //
-        // After Grow and therefore after its fragment sweep, which is the whole reason the layer is
-        // not just another pass: the sweep deletes anything not joined to the body, and a spar drawn
-        // standing off the hull is precisely what it would delete.
-        p.Edits?.ApplyTo(result.Grid);
-
         return result.Grid;
+    }
+
+    /// <summary>
+    /// A grown hull with the hand edits laid over it. The one place the layer is applied, so
+    /// everything that wants a ship -- the glTF export, the studio's own mesher, the presentation
+    /// sheet, the Unity bundle -- gets the sculpt without knowing it exists.
+    ///
+    /// After growth and therefore after its fragment sweep, which is the whole reason the layer is
+    /// not just one more pass: the sweep deletes anything not joined to the body, and a spar drawn
+    /// standing off the hull is precisely what it would delete.
+    ///
+    /// Copies rather than writing into what it was handed, and returns the original untouched when
+    /// there is nothing to lay over it. The editor's cached hull would otherwise accumulate every
+    /// stroke ever made, on top of the layer that already describes them.
+    /// </summary>
+    public static VoxelGrid Sculpted(ShipParameters p, VoxelGrid grown)
+    {
+        if (p.Edits is null || p.Edits.IsEmpty) return grown;
+
+        var sculpted = grown.Copy();
+        p.Edits.ApplyTo(sculpted);
+        return sculpted;
     }
 
     /// <summary>A call-sign-style code from the hull class prefix and the seed, e.g. "FTR-2291".</summary>

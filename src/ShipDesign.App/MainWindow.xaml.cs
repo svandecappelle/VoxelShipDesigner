@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,6 +17,10 @@ namespace ShipDesign.App
         private readonly DispatcherTimer _autoRotateTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
 
         private ViewModels.MainViewModel? _viewModel;
+
+        /// <summary>Held rather than left to the event subscriptions that already keep it alive:
+        /// a controller that owns the pointer should be visible in the window that owns it.</summary>
+        private Sculpting.SculptController? _sculpt;
         private TimeSpan _lastRenderTime = TimeSpan.MinValue;
         private CameraState _lastCamera;
 
@@ -52,7 +56,12 @@ namespace ShipDesign.App
                 // Re-framing on every rebuild is invisible today, but with an anchored panel it is
                 // not: releasing a slider would teleport the anchor under a panel that is standing
                 // still, and the leader would swing across the view for no reason the user caused.
-                if (e.PropertyName == nameof(ViewModels.MainViewModel.ShipModel) && !IsPanelOpen)
+                //
+                // Sculpting is the same objection at close range. Every stroke rebuilds the ship,
+                // and a view that re-frames itself between strokes would move the target out from
+                // under a brush that is being aimed one voxel at a time.
+                if (e.PropertyName == nameof(ViewModels.MainViewModel.ShipModel)
+                    && !IsPanelOpen && viewModel.Sculpting == false)
                     Dispatcher.BeginInvoke(new Action(() => Viewport.ZoomExtents()));
 
                 // The dirty check watches the camera, and a rebuild moves the anchors without
@@ -61,6 +70,8 @@ namespace ShipDesign.App
                 if (e.PropertyName == nameof(ViewModels.MainViewModel.Anchors))
                     _overlayDirty = true;
             };
+
+            _sculpt = new Sculpting.SculptController(Viewport, viewModel);
 
             // The initial ship is assembled synchronously in the view model's constructor,
             // i.e. before the PropertyChanged subscription above can catch it — so zoom once more here.
@@ -472,7 +483,10 @@ namespace ShipDesign.App
             // Suspended, not switched off. Writing AutoRotateToggle.IsChecked = false here would
             // raise Unchecked and destroy the user's own preference, so they would have to turn the
             // orbit back on every time they closed a panel.
-            if (IsPanelOpen)
+            //
+            // Sculpting suspends it for a blunter reason than a panel does: aiming a one-voxel brush
+            // at a target that is turning is not something anyone would choose to do.
+            if (IsPanelOpen || _viewModel?.Sculpting == true)
                 return;
 
             if (Viewport.Camera is not PerspectiveCamera camera)

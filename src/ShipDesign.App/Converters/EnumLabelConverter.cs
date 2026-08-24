@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows.Data;
+using ShipDesign.App.Sculpting;
 using ShipDesign.Core.Procedural;
 
 namespace ShipDesign.App.Converters;
@@ -55,6 +56,20 @@ public sealed class EnumLabelConverter : IValueConverter
 
         [NacelleStyle.Thruster] = "Propulseur",
         [NacelleStyle.Warp] = "Warp",
+
+        [SculptTool.Place] = "Poser",
+        [SculptTool.Erase] = "Effacer",
+        [SculptTool.Paint] = "Peindre",
+
+        // What each material role *is* on the ship, not what the enum calls it: a user picking a
+        // brush is choosing between plating and a lit port, not between Hull and Window.
+        [VoxelMaterial.Hull] = "Coque",
+        [VoxelMaterial.HullDark] = "Creux",
+        [VoxelMaterial.Panel] = "Plaque",
+        [VoxelMaterial.Accent] = "Marquage",
+        [VoxelMaterial.Window] = "Hublot",
+        [VoxelMaterial.Glow] = "Lueur",
+        [VoxelMaterial.Cockpit] = "Verrière",
     };
 
     /// <summary>The same label, for a caller that has an enum value rather than a binding. The

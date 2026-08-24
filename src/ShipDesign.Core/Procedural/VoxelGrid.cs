@@ -1,4 +1,4 @@
-namespace ShipDesign.Core.Procedural;
+﻿namespace ShipDesign.Core.Procedural;
 
 /// <summary>A sparse set of filled integer voxel coordinates, each tagged with a material role.</summary>
 public sealed class VoxelGrid
@@ -18,6 +18,27 @@ public sealed class VoxelGrid
     public int MaxZ { get; private set; } = int.MinValue;
 
     public bool IsEmpty => _voxels.Count == 0;
+
+    /// <summary>
+    /// An independent copy, bounds included.
+    ///
+    /// For the editor, which caches the ship as grown so that a brush stroke does not have to grow
+    /// it again -- and must therefore lay the hand edits over a copy rather than over the cache,
+    /// or every stroke would be applied on top of the last one for as long as the cache lives.
+    /// </summary>
+    public VoxelGrid Copy()
+    {
+        var copy = new VoxelGrid();
+
+        foreach (var (position, material) in _voxels)
+            copy._voxels[position] = material;
+
+        copy.MinX = MinX; copy.MaxX = MaxX;
+        copy.MinY = MinY; copy.MaxY = MaxY;
+        copy.MinZ = MinZ; copy.MaxZ = MaxZ;
+
+        return copy;
+    }
 
     public void Set(int x, int y, int z, VoxelMaterial material)
     {

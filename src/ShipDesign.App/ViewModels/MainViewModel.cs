@@ -13,6 +13,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using ShipDesign.App.Converters;
 using ShipDesign.App.Rendering;
+using ShipDesign.App.Sculpting;
 using ShipDesign.Core.Procedural;
 using ShipDesign.Core.Serialization;
 
@@ -49,6 +50,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private const long MaxBoundingVoxels = 3_500_000;
 
     private SharpGLTF.Schema2.ModelRoot? _currentModel;
+
+    /// <summary>
+    /// The ship as grown, before any hand edits, kept between rebuilds.
+    ///
+    /// A brush stroke changes what is laid over the hull and never the hull, so regrowing it would
+    /// be several hundred milliseconds spent reproducing the identical grid -- measured at 81 ms on
+    /// a fighter and 792 on a star destroyer. Cleared by anything that is not a stroke, which is
+    /// what <see cref="_regrowNeeded"/> tracks.
+    ///
+    /// It is also what the pointer is cast against: the sculpted grid is what is on screen, so it
+    /// is the one the ray has to agree with.
+    /// </summary>
+    private VoxelGrid? _grownHull;
+    private ShipAnchors? _grownAnchors;
+    private VoxelGrid? _sculptedHull;
+    private bool _regrowNeeded = true;
+
     private bool _buildInFlight;
     private bool _buildPending;
     private bool _isGenerating;
@@ -317,6 +335,215 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public float NacelleRise { get => _parameters.NacelleRise; set { _parameters.NacelleRise = value; OnPropertyChanged(); Rebuild(); } }
     public float NacelleSweep { get => _parameters.NacelleSweep; set { _parameters.NacelleSweep = value; OnPropertyChanged(); Rebuild(); } }
 
+    // ---- Sculpting ---------------------------------------------------------------------------
+
+    /// <summary>
+    /// The ship the pointer is cast against: what is actually on screen, hand edits included.
+    ///
+    /// It has to be the sculpted grid and not the grown one. Cast against the hull, a voxel someone
+    /// placed a moment ago would be invisible to the ray and the next click would go straight
+    /// through it -- and a voxel they erased would still be solid to the pointer while plainly gone
+    /// from the view.
+    /// </summary>
+    public VoxelGrid? SculptTarget => _sculptedHull;
+
+    private bool _sculpting;
+    private SculptTool _sculptTool = SculptTool.Place;
+    private VoxelMaterial _sculptMaterial = VoxelMaterial.Hull;
+    private int _sculptRadius = 1;
+
+    /// <summary>Whether the brush is live. While it is, the viewport gives its left button to the
+    /// brush and orbits on the right instead -- and the auto-orbit stops, because sculpting a
+    /// target that is turning under the pointer is not something anyone would choose.</summary>
+    public bool Sculpting
+    {
+        get => _sculpting;
+        set
+        {
+            if (_sculpting == value) return;
+
+            _sculpting = value;
+            OnPropertyChanged();
+            StatusText = value
+                ? "Sculpture : clic pour agir, clic droit pour orbiter. Ctrl+Z annule."
+                : "Sculpture terminée.";
+        }
+    }
+
+    public IReadOnlyList<SculptTool> SculptTools { get; } = Enum.GetValues<SculptTool>();
+
+    /// <summary>The materials a brush can lay down. Every role the mesher knows, because each is a
+    /// different thing on the ship -- a port light is not dark plating in another colour, it emits.</summary>
+    public IReadOnlyList<VoxelMaterial> SculptMaterials { get; } = Enum.GetValues<VoxelMaterial>();
+
+    public SculptTool SculptTool
+    {
+        get => _sculptTool;
+        set { _sculptTool = value; OnPropertyChanged(); }
+    }
+
+    public VoxelMaterial SculptMaterial
+    {
+        get => _sculptMaterial;
+        set { _sculptMaterial = value; OnPropertyChanged(); }
+    }
+
+    /// <summary>Brush radius in voxels: 1 is a single voxel, larger is a cube of them.</summary>
+    public int SculptRadius
+    {
+        get => _sculptRadius;
+        set { _sculptRadius = Math.Clamp(value, 1, 5); OnPropertyChanged(); }
+    }
+
+    /// <summary>
+    /// Whether a stroke is echoed across the centreline. Lives on the layer rather than here, so
+    /// that turning it off is itself part of the design and survives being saved.
+    /// </summary>
+    public bool SculptMirror
+    {
+        get => (_parameters.Edits ?? ShipEditLayer.Empty).Mirror;
+        set
+        {
+            if (value == SculptMirror) return;
+
+            // Not an undo step. It changes how the *next* stroke lands, and the strokes already
+            // recorded are unchanged -- an entry on the stack that appeared to do nothing would be
+            // worse than none.
+            _parameters.Edits = (_parameters.Edits ?? ShipEditLayer.Empty).WithMirror(value);
+            OnPropertyChanged();
+            RebuildSculpt();
+        }
+    }
+
+    /// <summary>How many voxels the sculpt is made of, for the HUD.</summary>
+    public int SculptCount => _parameters.Edits?.Count ?? 0;
+
+    /// <summary>
+    /// Undo, for the sculpt only.
+    ///
+    /// Deliberately not general. Every parameter is a control the user can put back where it was by
+    /// looking at it, so a stack over all of them would mostly duplicate what the panel already
+    /// shows; a stroke is the opposite -- once a voxel is gone there is nothing on screen that says
+    /// where it used to be.
+    ///
+    /// What it does have to cover, and does, is the layer being dropped wholesale: a silhouette, a
+    /// random ship and an opened file all replace the parameters outright, and losing an afternoon's
+    /// sculpting to a misplaced click is exactly the case an undo exists for.
+    /// </summary>
+    private readonly Stack<ShipEditLayer?> _undo = new();
+    private readonly Stack<ShipEditLayer?> _redo = new();
+
+    /// <summary>Depth of the stack. Bounded because a layer is a whole dictionary: fifty strokes on
+    /// a large sculpt is memory worth keeping, five thousand is not.</summary>
+    private const int MaxUndo = 50;
+
+    public bool CanUndo => _undo.Count > 0;
+    public bool CanRedo => _redo.Count > 0;
+
+    /// <summary>Records the layer as it stands, so the next change to it can be taken back.</summary>
+    private void RecordForUndo()
+    {
+        // A Stack cannot drop its oldest entry, so it is rebuilt when it fills. Fifty deep and only
+        // on overflow, which makes this rare enough not to matter and simpler than carrying a deque
+        // for one operation.
+        if (_undo.Count >= MaxUndo)
+        {
+            var kept = _undo.ToArray().Take(MaxUndo - 1).Reverse().ToArray();
+            _undo.Clear();
+            foreach (var layer in kept) _undo.Push(layer);
+        }
+
+        _undo.Push(_parameters.Edits);
+        _redo.Clear();
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+    }
+
+    /// <summary>
+    /// Lays a whole brush stroke down as one edit and one undo step.
+    ///
+    /// A stroke and not a voxel, on both counts. The layer is immutable, so per-voxel application
+    /// would copy the map once per voxel; and an undo that gave back one voxel of a drag would take
+    /// as many presses to reverse as the drag took milliseconds.
+    /// </summary>
+    public void ApplyStroke(IReadOnlyCollection<ShipEdit> stroke)
+    {
+        if (stroke.Count == 0) return;
+
+        RecordForUndo();
+        _parameters.Edits = (_parameters.Edits ?? ShipEditLayer.Empty).With(stroke);
+        OnPropertyChanged(nameof(SculptCount));
+        RebuildSculpt();
+    }
+
+    private void Undo()
+    {
+        if (!CanUndo) return;
+
+        _redo.Push(_parameters.Edits);
+        _parameters.Edits = _undo.Pop();
+        AfterUndoRedo();
+    }
+
+    private void Redo()
+    {
+        if (!CanRedo) return;
+
+        _undo.Push(_parameters.Edits);
+        _parameters.Edits = _redo.Pop();
+        AfterUndoRedo();
+    }
+
+    private void AfterUndoRedo()
+    {
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+        OnPropertyChanged(nameof(SculptCount));
+        OnPropertyChanged(nameof(SculptMirror));
+        StatusText = SculptCount == 0 ? "Sculpture vide." : $"Sculpture : {SculptCount} voxels.";
+
+        // A full rebuild, not a sculpt one. Undo can restore a layer that belonged to a different
+        // ship -- the step recorded just before a silhouette replaced everything -- and the cached
+        // hull is then the wrong one to lay it over.
+        Rebuild();
+    }
+
+    /// <summary>
+    /// Records the sculpt before something replaces the whole ship, so one press of Ctrl+Z brings
+    /// it back.
+    ///
+    /// A silhouette, a random ship and an opened design all replace the parameters outright, which
+    /// is right -- the coordinates in a sculpt mean nothing on a different hull, and carrying them
+    /// over would strew voxels through empty space. What is not right is losing an afternoon of it
+    /// to a misplaced click with nothing on screen that says it happened, which is the case an undo
+    /// exists for.
+    ///
+    /// Nothing is recorded when there is nothing to lose, so the stack does not fill with entries
+    /// that would appear to do nothing when they came up.
+    /// </summary>
+    private void ForgetSculpt(string what)
+    {
+        if (_parameters.Edits is null || _parameters.Edits.IsEmpty) return;
+
+        RecordForUndo();
+        _parameters.Edits = null;
+        StatusText = $"{what} — la sculpture précédente a été retirée, Ctrl+Z la rend.";
+        OnPropertyChanged(nameof(SculptCount));
+    }
+
+    /// <summary>Throws the sculpt away, in one undoable step.</summary>
+    private void ClearSculpt()
+    {
+        if (SculptCount == 0) return;
+
+        RecordForUndo();
+        _parameters.Edits = (_parameters.Edits ?? ShipEditLayer.Empty).WithMirror(SculptMirror).Without(
+            _parameters.Edits!.Edits.Keys.ToList());
+        OnPropertyChanged(nameof(SculptCount));
+        StatusText = "Sculpture effacée. Ctrl+Z la rend.";
+        RebuildSculpt();
+    }
+
     public string SeedText { get => _seedText; set { _seedText = value; OnPropertyChanged(); } }
 
     public Color HullColor { get => ToWpf(_parameters.HullColor); set { _parameters.HullColor = ToShip(value); OnPropertyChanged(); Rebuild(); } }
@@ -401,6 +628,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand SaveDesignCommand { get; }
     public ICommand OpenDesignCommand { get; }
     public ICommand ResetCustomProfilesCommand { get; }
+    public ICommand UndoCommand { get; }
+    public ICommand RedoCommand { get; }
+    public ICommand ClearSculptCommand { get; }
 
     public MainViewModel()
     {
@@ -421,6 +651,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         // Always available, unlike the .glb export: a design is the parameters, which exist from
         // the first frame, whereas the export needs a built mesh to write.
         ResetCustomProfilesCommand = new RelayCommand(_ => ResetCustomProfiles());
+        UndoCommand = new RelayCommand(_ => Undo(), _ => CanUndo);
+        RedoCommand = new RelayCommand(_ => Redo(), _ => CanRedo);
+        ClearSculptCommand = new RelayCommand(_ => ClearSculpt(), _ => SculptCount > 0);
         SaveDesignCommand = new RelayCommand(_ => SaveDesign());
         OpenDesignCommand = new RelayCommand(_ => OpenDesign());
 
@@ -453,6 +686,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// the parameters at once.</summary>
     private void ApplySilhouette(ShipSilhouette silhouette)
     {
+        // Before the silhouette, which copies every parameter across and would take the layer with
+        // it silently.
+        ForgetSculpt($"Silhouette « {silhouette.Name} »");
+
         silhouette.ApplyTo(_parameters);
         OnPropertyChanged(string.Empty);
         StatusText = $"Silhouette « {silhouette.Name} » appliquée — {silhouette.Summary}.";
@@ -558,6 +795,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void Randomize()
     {
+        // Cleared deliberately. Unlike a silhouette this does not copy a template over the
+        // parameters, so a sculpt left alone here would survive onto an entirely different ship --
+        // which is worse than losing it: the voxels would still be at their old coordinates, now
+        // hanging in the space beside whatever was drawn instead.
+        ForgetSculpt("Vaisseau aléatoire");
+
         _parameters.HullClass = HullClasses[_random.Next(HullClasses.Count)];
 
         // The composite arrangement is a distinctive read, so it turns up sometimes rather than
@@ -691,6 +934,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void Rebuild()
     {
+        // Any change that is not a brush stroke invalidates the cached hull. Set here rather than
+        // in each of the sixty setters: every one of them already calls this, and a parameter added
+        // later would otherwise be the one that quietly kept sculpting a hull it had changed.
+        _regrowNeeded = true;
+        _rebuildDebounce.Stop();
+        _rebuildDebounce.Start();
+    }
+
+    /// <summary>Asks for a rebuild that reuses the grown hull. Only the edit layer may do this --
+    /// everything else goes through <see cref="Rebuild"/>, which drops the cache.</summary>
+    private void RebuildSculpt()
+    {
         _rebuildDebounce.Stop();
         _rebuildDebounce.Start();
     }
@@ -756,13 +1011,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
                 StatusText = $"Génération en cours — encombrement {box.Voxels / 1000:N0}k voxels…";
 
+                // Read before the await and cleared with it, so a parameter change landing while a
+                // build is in flight cannot have its regrow swallowed by the sculpt path.
+                var cached = !_regrowNeeded && _grownHull is not null && _grownAnchors is not null
+                    ? (_grownHull, _grownAnchors)
+                    : ((VoxelGrid, ShipAnchors)?)null;
+                _regrowNeeded = false;
+
                 var stopwatch = Stopwatch.StartNew();
                 try
                 {
-                    var built = await Task.Run(() => Generate(snapshot));
+                    var built = await Task.Run(() => Generate(snapshot, cached));
                     stopwatch.Stop();
 
                     _currentModel = built.Model;
+                    _grownHull = built.Hull;
+                    _grownAnchors = built.Anchors;
+                    _sculptedHull = built.Sculpted;
 
                     // Assigned in the same block as the visual, never separately: markers describing
                     // a different ship from the one on screen would be worse than no markers.
@@ -790,20 +1055,38 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private sealed record Built(
         SharpGLTF.Schema2.ModelRoot Model, Model3D Visual, string Designation, string MassClass, int Triangles,
-        ShipAnchors Anchors);
+        ShipAnchors Anchors, VoxelGrid Hull, VoxelGrid Sculpted);
 
-    /// <summary>Everything that can be done off the UI thread. The visual comes back frozen, which
-    /// is what makes it legal to hand a WPF object built on a worker to the dispatcher.</summary>
-    private static Built Generate(ShipParameters p)
+    /// <summary>
+    /// Everything that can be done off the UI thread. The visual comes back frozen, which is what
+    /// makes it legal to hand a WPF object built on a worker to the dispatcher.
+    /// </summary>
+    /// <param name="cached">A hull already grown from these parameters, with its anchors, when only
+    /// the edit layer has changed since. Null grows a new one.
+    ///
+    /// The anchors travel with the hull rather than being recomputed, because they come out of
+    /// growth and this path exists precisely to skip it. They are derived from the layout and the
+    /// envelopes, neither of which a brush stroke touches, so the ones already on screen are still
+    /// the right ones.</param>
+    private static Built Generate(ShipParameters p, (VoxelGrid Hull, ShipAnchors Anchors)? cached)
     {
-        var model = ProceduralShipBuilder.Build(p, out var anchors);
+        VoxelGrid hull;
+        ShipAnchors anchors;
+
+        if (cached is { } ready)
+            (hull, anchors) = ready;
+        else
+            hull = ProceduralShipBuilder.GrowHull(p, out anchors);
+
+        var sculpted = ProceduralShipBuilder.Sculpted(p, hull);
+        var model = ProceduralShipBuilder.Build(p, sculpted);
         return new Built(
             model,
             GltfMeshConverter.ToModel3DGroup(model),
             ProceduralShipBuilder.Designation(p),
             ProceduralShipBuilder.MassClass(p),
             ProceduralShipBuilder.CountTriangles(model),
-            anchors);
+            anchors, hull, sculpted);
     }
 
     /// <summary>
@@ -865,6 +1148,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             StatusText = $"Impossible d'ouvrir ce fichier : {ex.Message}";
             return;
         }
+
+        ForgetSculpt("Design ouvert");
 
         // Copied field by field into the instance the whole UI is already bound to. Replacing
         // _parameters with the loaded object would leave every existing binding pointing at the

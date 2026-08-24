@@ -16,6 +16,7 @@ ces valeurs et par une graine.
 - [Les réglages sont posés sur le vaisseau](#les-réglages-sont-posés-sur-le-vaisseau)
 - [Silhouettes](#silhouettes)
 - [Forme libre](#forme-libre)
+- [Sculpter à la main](#sculpter-à-la-main)
 - [Naviguer dans la vue 3D](#naviguer-dans-la-vue-3d)
 - [Rendu studio](#rendu-studio)
 - [Rendu physique](#rendu-physique)
@@ -286,6 +287,52 @@ canons, passe de détail et balayage de fragments travaillent déjà sur l'envel
 sur la forme nommée — une coque dessinée entre par la même fonction que les onze autres. Une coque
 secondaire réglée sur `Libre` reprend les deux mêmes courbes, à sa propre taille.
 
+## Sculpter à la main
+
+Les courbes libres décrivent encore une **famille** de coques. Ce qu'aucun réglage n'atteindra
+jamais, c'est l'antenne de *ce* vaisseau-là : le générateur sait faire des sortes de choses, et un
+dernier détail n'en est pas une. Le bouton **✎ SCULPTER**, sous la vue, donne une brosse.
+
+![Sculpture](docs/images/13-sculpt.png)
+
+Trois outils : **Poser** met un voxel contre la face visée — la convention de tous les jeux de blocs,
+et la seule qui permette de construire vers l'extérieur sans viser le vide ; **Effacer** retire le
+voxel visé ; **Peindre** ne change que la matière, et c'est le seul outil qui ne peut rien casser.
+Sept matières, celles que connaît le mailleur : coque, creux, plaque, marquage, hublot, lueur,
+verrière. Un hublot n'est pas du bardage d'une autre couleur — il éclaire.
+
+Pendant la sculpture, **le clic gauche appartient à la brosse** et l'orbite passe au clic droit ;
+l'orbite automatique est suspendue, parce que viser un voxel sur une cible qui tourne n'est pas
+quelque chose que l'on choisit. Un repère ambré montre la case où la brosse agirait avant qu'on
+clique, et le vaisseau ne se recadre plus entre deux gestes.
+
+Le **miroir** est actif par défaut : le vaisseau est symétrique par construction, et une retouche
+d'un seul côté ne se lit pas comme une asymétrie voulue mais comme un oubli — invisible depuis le
+côté où l'on travaille. Il appartient au calque, donc il est enregistré avec le design.
+
+Un **geste entier vaut une retouche** : un glissé pose une seule étape d'annulation et déclenche un
+seul remaillage, au relâchement. Pendant le geste, les voxels sont dessinés en surimpression pour
+que le retour soit immédiat sans attendre le maillage.
+
+`Ctrl+Z` annule, `Ctrl+Y` rétablit. L'annulation ne couvre que la sculpture, délibérément : chaque
+réglage est un curseur que l'on peut remettre où il était en le regardant, alors qu'un voxel effacé
+ne laisse rien à l'écran qui dise où il était. Elle couvre en revanche la perte du calque : une
+silhouette, un vaisseau aléatoire ou un design ouvert remplacent tous les paramètres — ce qui est
+correct, les coordonnées d'une sculpture ne veulent rien dire sur une autre coque — et une seule
+pression rend ce qui vient d'être retiré.
+
+Le lancer de rayon se fait **sur la grille de voxels**, pas sur le maillage. Le modèle affiché est
+une surface fusionnée par matériau où l'identité des voxels a disparu : un test sur lui rendrait un
+point posé exactement sur une frontière de case, c'est-à-dire l'unique endroit où arrondir revient à
+tirer à pile ou face. La grille, elle, sait encore. Le trajet est le classique Amanatides–Woo, borné
+d'abord à la boîte du vaisseau — ce qui le rend à la fois exact et à peu près gratuit : 20 000 rayons
+en 3 ms.
+
+Enfin, **la coque n'est pas régénérée entre deux coups de brosse**. La sculpture change ce qui est
+posé par-dessus, jamais la coque, donc celle-ci est gardée en cache : un coup de brosse coûte le
+maillage seul. Mesuré, croissance contre maillage : 81 ms contre 122 sur un chasseur, 792 contre
+1249 sur un destroyer impérial.
+
 ## Naviguer dans la vue 3D
 
 La barre en haut de la vue donne le cadrage et les angles :
@@ -468,9 +515,9 @@ premier changement qu'un lecteur plus ancien ne peut pas absorber tout seul : il
 calque comme il ignore n'importe quelle propriété inconnue, et reconstruirait un vaisseau différent
 sans rien signaler.
 
-Il n'y a pas encore d'éditeur : le calque se rédige à la main dans le fichier. Les coordonnées sont
-celles de la grille de voxels, l'origine au centre du vaisseau, X vers tribord, Y vers le haut, Z
-vers la poupe.
+Le calque se remplit à la brosse (voir [Sculpter à la main](#sculpter-à-la-main)) mais reste
+rédigeable à la main. Les coordonnées sont celles de la grille de voxels, l'origine au centre du
+vaisseau, X vers tribord, Y vers le haut, Z vers la poupe.
 
 C'est autre chose que l'export `.glb` : celui-ci écrit la géométrie pour Unity et ne se rouvre pas
 ici. Le design se rouvre et se modifie ; le `.glb` se consomme.
@@ -535,6 +582,7 @@ src/ShipDesign.Core/Procedural/     net7.0, sans WPF
   HullShape.cs                      les douze planformes et leurs profils
   HullProfile.cs                    une courbe de coque dessinée à la main
   ShipEditLayer.cs                  les retouches posées sur le vaisseau engendré
+  VoxelRay.cs                       quel voxel le pointeur vise, et par quelle face
   ShipParameters.cs                 tous les réglages
   ShipSilhouette.cs                 les huit préréglages
   ShipAnchors.cs                    où chaque groupe de réglages s'accroche
@@ -545,6 +593,7 @@ src/ShipDesign.App/                 net7.0-windows, WPF + HelixToolkit
   MainWindow.xaml(.cs)              rail, vue 3D, épingles, cadrage
   ParameterPanels.xaml              les huit panneaux ancrés
   Controls/HullProfileEditor.cs     l'éditeur de courbe du panneau Forme
+  Sculpting/SculptController.cs     la brosse : pointeur, aperçu, gestes
   StudioWindow / SheetWindow        rendu studio et planche
   Rendering/                        maillage studio, palette, bloom
 ```
@@ -595,7 +644,7 @@ occlusion ambiante qui se calcule sur le voisinage plutôt que sur une soupe de 
 
 ## Ce qui manque encore
 
-- Pas d'annulation : chaque changement régénère directement.
+- L'annulation ne couvre que la sculpture. Les paramètres, eux, régénèrent directement.
 - Palette de livrée limitée à huit pastilles par canal, sans sélecteur libre.
 - Le rendu de référence reste celui de WPF, à fonction fixe. Un rendu de qualité supérieure
   demanderait HelixToolkit.SharpDX, un rendu dans Unity, ou un rendu hors ligne — arbitrage non
