@@ -1,4 +1,4 @@
-using SharpGLTF.Scenes;
+﻿using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 
 namespace ShipDesign.Core.Procedural;
@@ -30,6 +30,17 @@ public static class ProceduralShipBuilder
     {
         var result = VoxelShipGrower.Grow(p, HullClassPreset.All[p.HullClass]);
         anchors = result.Anchors;
+
+        // The hand edits go on last, and this is the only place they are applied. Everything that
+        // wants a ship comes through here -- the glTF export above, the studio's own mesher, the
+        // presentation sheet, the Unity bundle -- so all of them get the sculpt without knowing it
+        // exists.
+        //
+        // After Grow and therefore after its fragment sweep, which is the whole reason the layer is
+        // not just another pass: the sweep deletes anything not joined to the body, and a spar drawn
+        // standing off the hull is precisely what it would delete.
+        p.Edits?.ApplyTo(result.Grid);
+
         return result.Grid;
     }
 

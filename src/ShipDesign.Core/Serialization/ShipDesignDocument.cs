@@ -24,8 +24,19 @@ public sealed class ShipDesignDocument
 
     /// <summary>Bumped only for a change a reader cannot absorb on its own. Adding a parameter is
     /// not one: a file written before it existed simply leaves it at its default, and a file written
-    /// after it is dropped by an older reader that has never heard of it.</summary>
-    public int Version { get; set; } = CurrentVersion;
+    /// after it is dropped by an older reader that has never heard of it.
+    ///
+    /// A hand-edited ship is the first change that does not fit that rule. An older reader drops the
+    /// edit layer exactly as it drops any unknown property, and what it then builds is a different
+    /// ship from the one that was saved -- not a slightly plainer one, a wrong one, and silently so.
+    /// Hence <see cref="VersionFor"/>: the version says what a reader must understand to reproduce
+    /// this particular file, so a design carrying no sculpt is still written as version 1 and still
+    /// opens without a word anywhere.
+    ///
+    /// Defaulted to the parameters-only version rather than the current one: a file with no version
+    /// at all predates the field, and reading it as the newest would claim it carries things it
+    /// cannot.</summary>
+    public int Version { get; set; } = ParametersOnlyVersion;
 
     /// <summary>The ship's name at the time it was saved, kept so a file is recognisable in a folder
     /// listing rather than only after being opened.</summary>
@@ -37,5 +48,15 @@ public sealed class ShipDesignDocument
     public ShipParameters Parameters { get; set; } = new();
 
     public const string CurrentFormat = "shipdesign.design";
-    public const int CurrentVersion = 1;
+
+    /// <summary>Highest version this build writes, and the highest it can promise to reproduce.</summary>
+    public const int CurrentVersion = 2;
+
+    /// <summary>A design that is nothing but parameters. Every reader that has ever existed can
+    /// rebuild one of these, so nothing that does not need a newer reader is written above it.</summary>
+    public const int ParametersOnlyVersion = 1;
+
+    /// <summary>The lowest version that can reproduce these parameters exactly.</summary>
+    public static int VersionFor(ShipParameters parameters) =>
+        parameters.Edits is { IsEmpty: false } ? 2 : ParametersOnlyVersion;
 }

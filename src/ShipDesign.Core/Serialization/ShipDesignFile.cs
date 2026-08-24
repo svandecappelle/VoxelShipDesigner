@@ -30,6 +30,7 @@ public static class ShipDesignFile
         var document = new ShipDesignDocument
         {
             Format = ShipDesignDocument.CurrentFormat,
+            Version = ShipDesignDocument.VersionFor(parameters),
             Designation = designation,
             Saved = DateTime.UtcNow.ToString("O"),
 
@@ -109,6 +110,7 @@ public static class ShipDesignFile
         {
             new ShipColorJsonConverter(warnings),
             new HullProfileJsonConverter(warnings),
+            new ShipEditLayerJsonConverter(warnings),
             new ToleratingEnumConverter(warnings),
         },
 

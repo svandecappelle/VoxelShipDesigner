@@ -429,7 +429,48 @@ ou édité à la main :
 | Une valeur d'énumération inconnue | Retour au défaut, signalé dans la barre d'état |
 | Une valeur hors limites | Ramenée dans la plage, signalée |
 | Un point de profil illisible | Ramené à 0, signalé ; le reste de la courbe est conservé |
+| Une retouche illisible | Ignorée, signalée ; le reste du calque est conservé |
+| Un calque démesuré | Tronqué à deux millions de voxels, signalé |
 | Un JSON qui n'est pas un design | Refusé, avec la raison |
+
+### Le calque d'édition
+
+Un design peut porter des **retouches à la main** : des voxels posés, effacés ou repeints par-dessus
+le vaisseau engendré. Elles vivent dans un calque à part, `Edits`, et non dans une grille modifiée —
+les paramètres restent la description du vaisseau, tous les curseurs continuent de fonctionner, et
+le fichier reste quelques kilo-octets de réglages.
+
+```json
+"Edits": {
+  "Mirror": true,
+  "Voxels": {
+    "Hull": ["0,21..32,40", "12,4,30..46"],
+    "Removed": ["5,9,12..14"]
+  }
+}
+```
+
+Une entrée est `x,y,z`, avec une plage `..` sur **une** des trois coordonnées : un mât, un longeron
+et une rangée de hublots sont le même geste selon des axes différents, et chacun tient sur une
+ligne. `Removed` efface au lieu de poser. `Mirror` rejoue chaque retouche en X négatif — actif par
+défaut, parce que le vaisseau est symétrique par construction et qu'une retouche d'un seul côté ne
+se lit pas comme une asymétrie voulue mais comme un oubli, invisible depuis le côté sur lequel on
+travaille.
+
+Le calque est appliqué **en tout dernier**, après le balayage de fragments. C'est la raison d'être
+d'un calque plutôt que d'une passe de plus : le balayage supprime ce qui ne touche pas la coque, et
+un mât dessiné à l'écart est exactement ce qu'il supprimerait. En contrepartie les passes de surface
+sont déjà passées, donc un voxel posé est du bardage nu — ce que le générateur sait faire, c'est
+décorer ; ce calque est là pour ce qu'il ne sait pas faire.
+
+Un fichier qui porte un calque est écrit en **version 2**, les autres restent en version 1. C'est le
+premier changement qu'un lecteur plus ancien ne peut pas absorber tout seul : il ignorerait le
+calque comme il ignore n'importe quelle propriété inconnue, et reconstruirait un vaisseau différent
+sans rien signaler.
+
+Il n'y a pas encore d'éditeur : le calque se rédige à la main dans le fichier. Les coordonnées sont
+celles de la grille de voxels, l'origine au centre du vaisseau, X vers tribord, Y vers le haut, Z
+vers la poupe.
 
 C'est autre chose que l'export `.glb` : celui-ci écrit la géométrie pour Unity et ne se rouvre pas
 ici. Le design se rouvre et se modifie ; le `.glb` se consomme.
@@ -493,6 +534,7 @@ src/ShipDesign.Core/Procedural/     net7.0, sans WPF
   VoxelTint.cs / ColorMath.cs       variation de teinte par bloc
   HullShape.cs                      les douze planformes et leurs profils
   HullProfile.cs                    une courbe de coque dessinée à la main
+  ShipEditLayer.cs                  les retouches posées sur le vaisseau engendré
   ShipParameters.cs                 tous les réglages
   ShipSilhouette.cs                 les huit préréglages
   ShipAnchors.cs                    où chaque groupe de réglages s'accroche

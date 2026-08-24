@@ -370,6 +370,18 @@ public sealed class ShipParameters
     /// as a warp nacelle rather than a slung-under engine pod.</summary>
     public float NacelleSweep { get; set; } = 0f;
 
+    /// <summary>
+    /// Voxels placed, cleared or repainted by hand over the grown ship. Null until something is
+    /// drawn, which is the same thing as an empty layer and cheaper to carry.
+    ///
+    /// The only parameter that is not a description of a ship but a correction to one, and the only
+    /// one whose coordinates mean something absolute: every other setting is a proportion, so it
+    /// survives the length slider moving. These do not. That is the cost of being able to say
+    /// anything at all, and it is why the layer is applied last and kept separate rather than being
+    /// folded into the grid the generator produces.
+    /// </summary>
+    public ShipEditLayer? Edits { get; set; }
+
     public ShipColor HullColor { get; set; } = ShipColor.HullDefault;
     public ShipColor AccentColor { get; set; } = ShipColor.AccentDefault;
     public ShipColor EngineGlowColor { get; set; } = ShipColor.EngineGlowDefault;
