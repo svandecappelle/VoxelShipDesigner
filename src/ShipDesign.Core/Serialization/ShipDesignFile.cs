@@ -108,6 +108,7 @@ public static class ShipDesignFile
         Converters =
         {
             new ShipColorJsonConverter(warnings),
+            new HullProfileJsonConverter(warnings),
             new ToleratingEnumConverter(warnings),
         },
 

@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using ShipDesign.App.Converters;
 using ShipDesign.App.Rendering;
 using ShipDesign.Core.Procedural;
 using ShipDesign.Core.Serialization;
@@ -21,6 +22,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
 {
     private readonly ShipParameters _parameters = new();
     private readonly Random _random = new();
+
+    /// <summary>
+    /// The last named planform the shape picker was on, so switching to the drawn shape can hand
+    /// over the curves of the hull that was on screen a moment earlier.
+    ///
+    /// Not a parameter, and deliberately not saved: it is not part of the design, it is only what
+    /// the reset button means by "the shape it came from". Reopening the application on a drawn
+    /// hull leaves it at the dart, which is what the picker would have offered from cold anyway.
+    /// </summary>
+    private HullShape _shapeBeforeCustom = HullShape.Dart;
 
     /// <summary>Long enough to swallow a slider drag, short enough that letting go feels immediate.</summary>
     private readonly DispatcherTimer _rebuildDebounce = new() { Interval = TimeSpan.FromMilliseconds(140) };
@@ -56,6 +67,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<HullClass> HullClasses { get; } = Enum.GetValues<HullClass>();
     public IReadOnlyList<HullShape> HullShapes { get; } = Enum.GetValues<HullShape>();
+
+    /// <summary>The planforms a random ship may be dealt: every one that describes a shape.
+    /// <see cref="HullShape.Custom"/> describes none -- it is whatever someone drew -- so dealing
+    /// it would hand back a hull built from the fallback with an editor full of curves nobody
+    /// chose, which is not a random ship, it is a broken one.</summary>
+    private static readonly HullShape[] NamedHullShapes =
+        Enum.GetValues<HullShape>().Where(shape => shape != HullShape.Custom).ToArray();
     public IReadOnlyList<WingStyle> WingStyles { get; } = Enum.GetValues<WingStyle>();
     public IReadOnlyList<EngineStyle> EngineStyles { get; } = Enum.GetValues<EngineStyle>();
     public IReadOnlyList<CockpitStyle> CockpitStyles { get; } = Enum.GetValues<CockpitStyle>();
@@ -91,13 +109,75 @@ public sealed class MainViewModel : INotifyPropertyChanged
         get => _parameters.HullShape;
         set
         {
+            // Remembered before the shape changes, and only while it is a named one: this is what a
+            // drawn hull starts from, and what the reset button goes back to.
+            if (_parameters.HullShape != HullShape.Custom)
+                _shapeBeforeCustom = _parameters.HullShape;
+
             _parameters.HullShape = value;
+
+            // Picking the drawn shape with nothing drawn yet hands over the outline that was on
+            // screen a moment ago. A blank editor would be a worse start than any of the eleven
+            // planforms -- the first move on a drawn hull should be bending a curve rather than
+            // building one out of a flat line -- and this is the only place the seeding can happen
+            // while the shape it came from is still known.
+            if (value == HullShape.Custom)
+                SeedCustomProfiles(_shapeBeforeCustom);
+
             OnPropertyChanged();
             // The wheel controls only apply to an annular hull, so their visibility follows this.
             OnPropertyChanged(nameof(IsWheel));
             OnPropertyChanged(nameof(IsDiscHull));
+            OnPropertyChanged(nameof(IsCustomHull));
             Rebuild();
         }
+    }
+
+    /// <summary>Whether the hull's outline is drawn rather than chosen, and so has curves to show.</summary>
+    public bool IsCustomHull => _parameters.HullShape == HullShape.Custom;
+
+    /// <summary>
+    /// The two drawn curves. Assigned whole rather than mutated -- <see cref="HullProfile"/> is
+    /// immutable, so moving a control point produces a new one -- which is what keeps the worker
+    /// thread's snapshot from sharing the curve the pointer is still dragging.
+    /// </summary>
+    public HullProfile? CustomWidthProfile
+    {
+        get => _parameters.CustomWidthProfile;
+        set { _parameters.CustomWidthProfile = value; OnPropertyChanged(); Rebuild(); }
+    }
+
+    public HullProfile? CustomHeightProfile
+    {
+        get => _parameters.CustomHeightProfile;
+        set { _parameters.CustomHeightProfile = value; OnPropertyChanged(); Rebuild(); }
+    }
+
+    /// <summary>Name of the planform the curves would be taken back to, so the button that does it
+    /// can say which one it means. "Réinitialiser" alone, on a hull that no longer looks like
+    /// anything in the picker, is a button whose effect cannot be guessed before pressing it.</summary>
+    public string CustomProfileSourceName => EnumLabelConverter.Label(_shapeBeforeCustom);
+
+    /// <summary>Fills the drawn curves from a named planform, leaving anything already drawn alone.
+    /// Called on the way into the drawn shape; the reset command overwrites instead.</summary>
+    private void SeedCustomProfiles(HullShape source, bool overwrite = false)
+    {
+        if (overwrite || _parameters.CustomWidthProfile is null)
+            _parameters.CustomWidthProfile = HullProfile.WidthOf(source, _parameters.Taper);
+
+        if (overwrite || _parameters.CustomHeightProfile is null)
+            _parameters.CustomHeightProfile = HullProfile.HeightOf(source, _parameters.Taper);
+
+        OnPropertyChanged(nameof(CustomWidthProfile));
+        OnPropertyChanged(nameof(CustomHeightProfile));
+        OnPropertyChanged(nameof(CustomProfileSourceName));
+    }
+
+    private void ResetCustomProfiles()
+    {
+        SeedCustomProfiles(_shapeBeforeCustom, overwrite: true);
+        StatusText = $"Profils repris sur la forme « {CustomProfileSourceName} ».";
+        Rebuild();
     }
 
     /// <summary>Whether the main hull is annular, and so has a hole for spokes and a hub.</summary>
@@ -320,6 +400,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand ExportCommand { get; }
     public ICommand SaveDesignCommand { get; }
     public ICommand OpenDesignCommand { get; }
+    public ICommand ResetCustomProfilesCommand { get; }
 
     public MainViewModel()
     {
@@ -339,6 +420,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         // Always available, unlike the .glb export: a design is the parameters, which exist from
         // the first frame, whereas the export needs a built mesh to write.
+        ResetCustomProfilesCommand = new RelayCommand(_ => ResetCustomProfiles());
         SaveDesignCommand = new RelayCommand(_ => SaveDesign());
         OpenDesignCommand = new RelayCommand(_ => OpenDesign());
 
@@ -495,8 +577,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _parameters.HullCount = _random.NextDouble() switch { < 0.65 => 1, < 0.85 => 2, _ => 3 };
         _parameters.HullSpacing = 0.6f + (float)_random.NextDouble() * 1.1f;
 
-        _parameters.HullShape = HullShapes[_random.Next(HullShapes.Count)];
-        _parameters.SecondaryHullShape = HullShapes[_random.Next(HullShapes.Count)];
+        _parameters.HullShape = NamedHullShapes[_random.Next(NamedHullShapes.Length)];
+        _parameters.SecondaryHullShape = NamedHullShapes[_random.Next(NamedHullShapes.Length)];
         _parameters.Length = 6f + (float)_random.NextDouble() * 30f;
         _parameters.Beam = 1f + (float)_random.NextDouble() * 7f;
         // Drawn independently of the beam, which is the whole point of it being its own dimension:
@@ -790,6 +872,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         foreach (var property in typeof(ShipParameters).GetProperties())
             if (property.CanWrite)
                 property.SetValue(_parameters, property.GetValue(loaded.Parameters));
+
+        // A file can name the drawn shape and carry no curves -- hand-written, or written by a
+        // version that had the shape and not the profiles. Filled from the last named planform
+        // rather than left blank, and before the rebuild below, so the ship is built from the same
+        // curves the panel shows: two empty frames beside a hull that plainly has a shape is the
+        // panel disagreeing with the viewport.
+        if (_parameters.HullShape == HullShape.Custom)
+            SeedCustomProfiles(_shapeBeforeCustom);
 
         // Not bound to a parameter: the seed box holds text the user may be part-way through
         // editing, so it has its own state and has to be told separately.

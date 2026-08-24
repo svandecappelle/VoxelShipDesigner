@@ -65,6 +65,18 @@ public enum HullShape
     /// exactly what made the first attempt at this ship read as a lumpy oval.
     /// </summary>
     SlottedDisc,
+
+    /// <summary>
+    /// No planform at all: the outline is whatever <see cref="ShipParameters.CustomWidthProfile"/>
+    /// and <see cref="ShipParameters.CustomHeightProfile"/> have been drawn as.
+    ///
+    /// The eleven shapes above it each make an argument about what a hull is -- a dart's parallel
+    /// after-body, a hammerhead's waist, a disc's circle. This one makes none, which is why it is
+    /// last in the list rather than among them, and why it is the only shape the seed does not
+    /// wander over: a curve drawn by hand is the answer, not a suggestion the generator is free to
+    /// improve on.
+    /// </summary>
+    Custom,
 }
 
 /// <summary>Width profiles for <see cref="HullShape"/>.</summary>
@@ -76,13 +88,19 @@ public static class HullShapeProfile
     /// (high) or blunts (low) whichever end the shape tapers to, so the nose slider stays
     /// meaningful across all of them.
     /// </summary>
-    public static float WidthAt(HullShape shape, float u, float taper)
+    /// <param name="custom">The drawn curve, read only by <see cref="HullShape.Custom"/>. A drawn
+    /// hull with no curve yet falls back to a dart rather than to nothing: that state is reachable
+    /// from a file naming the shape without carrying the profile, and a hull of half-width zero is
+    /// not a thinner ship, it is an empty grid.</param>
+    public static float WidthAt(HullShape shape, float u, float taper, HullProfile? custom = null)
     {
         u = Math.Clamp(u, 0f, 1f);
         var sharpness = 0.45f + taper * 1.1f;
 
         return shape switch
         {
+            HullShape.Custom => custom is not null ? custom.At(u) : WidthAt(HullShape.Dart, u, taper),
+
             // Long point at the bow opening into a broad after-body that stays full to the stern.
             // The near-parallel rear is what separates it from a spindle, which closes at both ends.
             HullShape.Dart => u < 0.42f
@@ -193,6 +211,22 @@ public static class HullShapeProfile
     /// </summary>
     public static bool IsRigid(HullShape shape) => shape is HullShape.Cube or HullShape.Sphere;
 
+    /// <summary>
+    /// Whether the profile is taken exactly, with none of the random walk, the long waves or the
+    /// per-slice jitter the seed lays over an ordinary hull.
+    ///
+    /// The same argument <see cref="IsRigid"/> makes, for a different reason. A cube must be exact
+    /// because a cube with a wandering edge is not a cube; a drawn hull must be exact because the
+    /// user has just said, in the only way the application offers, precisely what the outline is. A
+    /// curve that came back visibly different from the one on the screen would make the editor
+    /// useless whatever it did for the ship.
+    ///
+    /// Distinct from rigidity, and deliberately not implying it: a rigid shape also loses its dorsal
+    /// rise and its shallower keel, which are section rather than outline. A drawn hull keeps both,
+    /// so the depth and keel sliders go on meaning what they mean everywhere else.
+    /// </summary>
+    public static bool IsExact(HullShape shape) => shape is HullShape.Custom;
+
     /// <summary>Whether the hull's cross-section is a circle rather than the chamfered trapezoid
     /// every elongated hull takes. Only a ball wants this: the chamfer is a machined edge, and a
     /// sphere has none.</summary>
@@ -267,12 +301,14 @@ public static class HullShapeProfile
     /// track each other: a wedge fans out sideways while staying flat, whereas a spindle swells in
     /// both axes at once, and using one curve for both would flatten that distinction.
     /// </summary>
-    public static float HeightAt(HullShape shape, float u, float taper)
+    public static float HeightAt(HullShape shape, float u, float taper, HullProfile? custom = null)
     {
         u = Math.Clamp(u, 0f, 1f);
 
         return shape switch
         {
+            HullShape.Custom => custom is not null ? custom.At(u) : HeightAt(HullShape.Dart, u, taper),
+
             // Stays low and flat even where it is widest -- that flatness is the wedge's signature.
             HullShape.Wedge => 0.55f + 0.45f * MathF.Pow(u, 0.8f),
 

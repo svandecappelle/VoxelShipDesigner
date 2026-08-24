@@ -1021,6 +1021,16 @@ public static class VoxelShipGrower
         // circle below it: the waves and the noise are still *drawn* and then ignored, so the random
         // sequence is identical whatever the shape and no seeded feature downstream is reshuffled.
         var rigid = HullShapeProfile.IsRigid(shape);
+
+        // A drawn hull is exact too, and for a plainer reason than the cube's: the user has just
+        // said what the outline is, and a curve that came back wandering would make the editor
+        // pointless. Unlike a rigid shape it keeps its dorsal rise and its keel, which are section
+        // and not outline -- so the depth and keel sliders go on working as they do everywhere else.
+        //
+        // The draws below still happen and are then ignored, same discipline as the disc and the
+        // cube: consuming a different number of them would reshuffle every seeded feature
+        // downstream, so a drawn hull would change its greebles as well as its outline.
+        var exact = HullShapeProfile.IsExact(shape);
         var widthWave = new ProfileWave(rng, 0.11f * preset.Jaggedness);
         var topWave = new ProfileWave(rng, 0.14f * preset.Jaggedness);
         var bottomWave = new ProfileWave(rng, 0.1f * preset.Jaggedness);
@@ -1033,8 +1043,8 @@ public static class VoxelShipGrower
 
             // The planform drives width and height on separate curves, so a wedge can fan out
             // sideways while staying flat and a spindle can swell in both axes at once.
-            var widthProfile = HullShapeProfile.WidthAt(shape, u, p.Taper);
-            var heightProfile = HullShapeProfile.HeightAt(shape, u, p.Taper);
+            var widthProfile = HullShapeProfile.WidthAt(shape, u, p.Taper, p.CustomWidthProfile);
+            var heightProfile = HullShapeProfile.HeightAt(shape, u, p.Taper, p.CustomHeightProfile);
 
             // A dorsal rise over the mid-body, and a flatter keel underneath: a hull that is
             // taller on top than below reads as "has decks" rather than as a symmetric tube.
@@ -1045,32 +1055,32 @@ public static class VoxelShipGrower
             // Multiplying rather than adding keeps the waves subordinate to the planform: they
             // swell and pinch the hull the shape already describes instead of redefining it, and
             // they still fade out where the shape closes, so a tapering bow cannot sprout lumps.
-            var targetW = widthProfile * maxHW * (circular || rigid ? 1f : 1f + widthWave.At(u));
+            var targetW = widthProfile * maxHW * (circular || rigid || exact ? 1f : 1f + widthWave.At(u));
 
             // The dorsal rise and the shallower keel are what give an ordinary hull a top and a
             // bottom. A cube has neither: its section is square, so both halves are the full
             // half-height and the keel slider has nothing to flatten.
             var targetTop = rigid
                 ? heightProfile * maxHH
-                : heightProfile * maxHH * dorsal * (1f + topWave.At(u));
+                : heightProfile * maxHH * dorsal * (exact ? 1f : 1f + topWave.At(u));
 
             var targetBottom = rigid
                 ? heightProfile * maxHH
-                : heightProfile * maxHH * (0.62f - keelFlatness * 0.38f) * (1f + bottomWave.At(u));
+                : heightProfile * maxHH * (0.62f - keelFlatness * 0.38f) * (exact ? 1f : 1f + bottomWave.At(u));
 
             // Upper clamps leave headroom above the nominal size so a wave crest can actually
             // bulge the hull instead of being flattened against the limit.
             // Drawn either way, applied only to a shape that is allowed to wander.
             var widthJitter = Noise(rng, noiseScale);
-            cw = circular || rigid
+            cw = circular || rigid || exact
                 ? targetW
                 : Math.Clamp(cw + (targetW - cw) * 0.5f + widthJitter, 0f, maxHW * 1.45f);
 
             var topJitter = Noise(rng, heightNoiseScale * 0.6f);
             var bottomJitter = Noise(rng, heightNoiseScale * 0.45f);
 
-            ct = rigid ? targetTop : Math.Clamp(ct + (targetTop - ct) * 0.5f + topJitter, 0f, maxHH * 1.6f);
-            cb = rigid ? targetBottom : Math.Clamp(cb + (targetBottom - cb) * 0.5f + bottomJitter, 0f, maxHH * 1.3f);
+            ct = rigid || exact ? targetTop : Math.Clamp(ct + (targetTop - ct) * 0.5f + topJitter, 0f, maxHH * 1.6f);
+            cb = rigid || exact ? targetBottom : Math.Clamp(cb + (targetBottom - cb) * 0.5f + bottomJitter, 0f, maxHH * 1.3f);
 
             w[z] = cw;
             top[z] = ct;
@@ -1080,12 +1090,19 @@ public static class VoxelShipGrower
         // Smooth twice: the raw walk produces single-voxel spikes that read as damage rather
         // than as design. Smoothing keeps the seed-to-seed silhouette differences but turns them
         // into clean swells and steps.
-        Smooth(w);
-        Smooth(w);
-        Smooth(top);
-        Smooth(top);
-        Smooth(bottom);
-        Smooth(bottom);
+        //
+        // Skipped on an exact profile, which has no walk to clean up. The filter is mild and would
+        // barely show over most of a drawn curve, but it rounds off corners -- and a step someone
+        // put there on purpose, softened into a ramp, is the one edit the editor must not make.
+        if (!exact)
+        {
+            Smooth(w);
+            Smooth(w);
+            Smooth(top);
+            Smooth(top);
+            Smooth(bottom);
+            Smooth(bottom);
+        }
 
         var halfWidth = Quantize(w);
         CloseInteriorPinches(halfWidth);

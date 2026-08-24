@@ -44,6 +44,7 @@ public sealed class EnumLabelConverter : IValueConverter
         [HullShape.Cube] = "Cube",
         [HullShape.Sphere] = "Sphère",
         [HullShape.SlottedDisc] = "Disque fendu",
+        [HullShape.Custom] = "Libre",
 
         [HullArrangement.Parallel] = "Parallèles",
         [HullArrangement.Composite] = "Soucoupe + ingénierie",
@@ -56,8 +57,14 @@ public sealed class EnumLabelConverter : IValueConverter
         [NacelleStyle.Warp] = "Warp",
     };
 
+    /// <summary>The same label, for a caller that has an enum value rather than a binding. The
+    /// table is the only place these words are written, and a second copy of "Marteau" living in a
+    /// view model is a second copy that can fall out of step with the picker.</summary>
+    public static string Label(object value) =>
+        Labels.TryGetValue(value, out var label) ? label : value.ToString() ?? "";
+
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is not null && Labels.TryGetValue(value, out var label) ? label : value?.ToString() ?? "";
+        value is not null ? Label(value) : "";
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();

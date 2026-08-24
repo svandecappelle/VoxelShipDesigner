@@ -12,6 +12,11 @@ public sealed class ShipParameters
     /// Copied by reflection rather than field by field for the same reason the silhouettes are: a
     /// parameter added later is carried without anyone remembering to add it here, and a snapshot
     /// that silently missed a field would be a very hard bug to see.
+    ///
+    /// The corollary, and the one rule a new parameter has to keep: anything that is not a value
+    /// type must be immutable. Reflection copies a reference, so a mutable object here would be
+    /// shared with the snapshot rather than copied into it, and the worker would read it while the
+    /// UI wrote it -- the exact race this method exists to prevent, reintroduced silently.
     /// </summary>
     public ShipParameters Clone()
     {
@@ -91,6 +96,25 @@ public sealed class ShipParameters
 
     /// <summary>Planform of the main hull.</summary>
     public HullShape HullShape { get; set; } = HullShape.Dart;
+
+    /// <summary>
+    /// The hull's outline when <see cref="HullShape"/> is <see cref="HullShape.Custom"/>: half-width
+    /// from bow to stern, as a fraction of the beam. Null until something draws one, which the
+    /// generator reads as a dart.
+    ///
+    /// One pair of curves for the ship rather than one per hull. A composite ship's two hulls can
+    /// already differ by breadth, length and fraction, and an outrigger by its scale; what a second
+    /// pair of drawn curves would buy is a trimaran whose floats are a different *design* from its
+    /// centre hull, which is a rarer ship than the amount of panel it would take to draw it. A
+    /// secondary hull set to the drawn shape therefore takes the same outline at its own size.
+    /// </summary>
+    public HullProfile? CustomWidthProfile { get; set; }
+
+    /// <summary>The same for the hull's depth: half-height from bow to stern, as a fraction of the
+    /// moulded depth. The two are separate curves for the reason a wedge and a spindle are
+    /// different ships -- one fans out sideways while staying flat, the other swells in both axes
+    /// at once, and a single curve driving both cannot say which.</summary>
+    public HullProfile? CustomHeightProfile { get; set; }
 
     /// <summary>Planform of the outboard hulls. Separate from <see cref="HullShape"/> so a
     /// trimaran can pair, say, a wedge centre hull with spindle outriggers. Ignored when

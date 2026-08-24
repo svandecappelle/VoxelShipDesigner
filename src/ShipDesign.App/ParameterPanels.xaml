@@ -1,5 +1,6 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:ShipDesign.App.Controls">
 
     <!-- The contents of the eight anchored panels, one DataTemplate each.
 
@@ -32,6 +33,46 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+
+            <!-- Forme « Libre » : la coque n'est plus un préréglage mais deux courbes, tracées
+                 point par point. Les onze autres formes restent des raccourcis vers celles-ci —
+                 choisir « Libre » recopie d'abord la forme qui était affichée, pour qu'il y ait
+                 toujours quelque chose à déformer plutôt qu'une ligne plate à construire.
+
+                 Ce qui est dessiné est pris tel quel : la graine ne fait plus onduler l'enveloppe,
+                 seulement le détail de surface. Tout le reste du générateur — terrasses, ailes,
+                 nacelles, tourelles, balayage des fragments — travaille déjà sur l'enveloppe réelle
+                 et ne voit aucune différence. -->
+            <StackPanel Visibility="{Binding IsCustomHull, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        Margin="0,0,0,10">
+                <TextBlock Text="Plan — demi-largeur" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
+                <c:HullProfileEditor Profile="{Binding CustomWidthProfile}" Height="76"
+                                     Background="{StaticResource BgDeepBrush}"
+                                     Stroke="{StaticResource LineCyanBrush}"
+                                     Accent="{StaticResource AccentAmberBrush}"
+                                     ToolTip="Vu de dessus, proue à gauche. Faites glisser un point vers le haut pour élargir la coque à cette station, vers le bas pour la pincer. Zéro ferme la coque — au milieu, la fermeture est rattrapée pour que le vaisseau ne se coupe pas en deux." />
+                <Grid Margin="0,2,0,10">
+                    <TextBlock Text="proue" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Text="poupe" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Right" />
+                </Grid>
+
+                <TextBlock Text="Profil — demi-hauteur" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
+                <c:HullProfileEditor Profile="{Binding CustomHeightProfile}" Height="76"
+                                     Background="{StaticResource BgDeepBrush}"
+                                     Stroke="{StaticResource LineCyanBrush}"
+                                     Accent="{StaticResource AccentAmberBrush}"
+                                     ToolTip="Vu de côté, proue à gauche. Courbe distincte de la largeur : c'est elle qui sépare un coin, qui s'évase à plat, d'un fuseau, qui gonfle dans les deux axes. Le creux et la platitude de quille s'appliquent par-dessus, comme sur n'importe quelle coque." />
+                <Grid Margin="0,2,0,8">
+                    <TextBlock Text="proue" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Text="poupe" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Right" />
+                </Grid>
+
+                <Button Style="{StaticResource SecondaryButtonStyle}" FontSize="10"
+                        Command="{Binding ResetCustomProfilesCommand}"
+                        Content="{Binding CustomProfileSourceName}"
+                        ContentStringFormat="REPRENDRE « {0} »"
+                        ToolTip="Efface les deux courbes et les reprend sur la dernière forme nommée sélectionnée." />
+            </StackPanel>
 
             <!-- Une coque annulaire est un tore tant que rien ne traverse le trou. -->
             <StackPanel Visibility="{Binding IsDiscHull, Converter={StaticResource BooleanToVisibilityConverter}}">

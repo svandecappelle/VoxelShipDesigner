@@ -1,4 +1,4 @@
-# ShipDesign
+﻿# ShipDesign
 
 Générateur procédural de vaisseaux spatiaux en voxels, en .NET 7 / WPF, avec export `.glb` pour
 Unity.
@@ -15,6 +15,7 @@ ces valeurs et par une graine.
 - [Démarrer](#démarrer)
 - [Les réglages sont posés sur le vaisseau](#les-réglages-sont-posés-sur-le-vaisseau)
 - [Silhouettes](#silhouettes)
+- [Forme libre](#forme-libre)
 - [Naviguer dans la vue 3D](#naviguer-dans-la-vue-3d)
 - [Rendu studio](#rendu-studio)
 - [Rendu physique](#rendu-physique)
@@ -245,6 +246,46 @@ tourelle de commandement n'est pas plantée sur la jante mais devient un **fusea
 moyeu**, sortant autant d'un côté que de l'autre, avec un feu identique à chaque extrémité. Le
 plan de la roue reste ainsi un plan de symétrie.
 
+## Forme libre
+
+Les onze planformes sont chacune un parti pris sur ce qu'est une coque. La douzième, **Libre**, n'en
+prend aucun : le contour n'est plus un préréglage mais **deux courbes tracées à la main**, dans le
+panneau **Forme**.
+
+- **Plan — demi-largeur** : la coque vue de dessus, proue à gauche.
+- **Profil — demi-hauteur** : la même vue de côté.
+
+Neuf points par courbe, régulièrement espacés de la proue à la poupe, qui ne se déplacent que
+**verticalement**. C'est une propriété du modèle et non une limitation de l'éditeur : les stations
+étant fixes, deux points ne peuvent pas se croiser, la courbe reste une fonction de la position le
+long de la coque, et aucun geste n'a jamais à être refusé en cours de route. Entre les points, la
+coque suit une spline.
+
+`1` vaut le maître-bau (ou le creux) entier : les curseurs de dimensions continuent donc de donner
+l'échelle, les courbes ne donnent que la forme. `0` ferme la coque — au milieu du vaisseau, la
+fermeture est rattrapée automatiquement, sinon la proue se détacherait et le balayage de fragments
+la supprimerait.
+
+Deux courbes et pas une seule, pour la raison qui sépare un coin d'un fuseau : le premier s'évase
+latéralement en restant plat, le second gonfle dans les deux axes à la fois, et une courbe unique
+ne peut pas dire lequel des deux on veut.
+
+**Choisir « Libre » recopie d'abord la forme affichée.** Le premier geste sur une coque libre doit
+être de déformer une courbe, pas d'en construire une depuis une ligne plate — et c'est le seul
+moment où la forme d'origine est encore connue. Le bouton **REPRENDRE « … »** y revient à tout
+moment, en nommant la forme concernée.
+
+Ce qui est dessiné est **pris tel quel** : c'est la seule forme dont la graine ne fait pas onduler
+l'enveloppe. Une courbe qui reviendrait visiblement différente de celle affichée rendrait l'éditeur
+inutile quoi qu'elle fasse au vaisseau. La graine continue en revanche de piloter tout le détail de
+surface, et le creux comme la platitude de quille s'appliquent par-dessus, exactement comme sur
+n'importe quelle autre coque : ce qui est exact, c'est le contour, pas la section.
+
+Tout le reste du générateur ignore la différence. Terrasses, col, ailes, nacelles, tourelles,
+canons, passe de détail et balayage de fragments travaillent déjà sur l'enveloppe **réelle** et non
+sur la forme nommée — une coque dessinée entre par la même fonction que les onze autres. Une coque
+secondaire réglée sur `Libre` reprend les deux mêmes courbes, à sa propre taille.
+
 ## Naviguer dans la vue 3D
 
 La barre en haut de la vue donne le cadrage et les angles :
@@ -365,6 +406,15 @@ qu'on peut lire, comparer et modifier à la main.
 }
 ```
 
+Une coque [libre](#forme-libre) y ajoute ses deux courbes, en tableaux de nombres — assez lisibles
+pour être ajustés à la main, et acceptés en retour avec n'importe quel nombre de points :
+
+```json
+    "HullShape": "Custom",
+    "CustomWidthProfile": [0, 0.3, 1, 1, 0.2, 0.2, 0.55, 0.9, 0.9],
+    "CustomHeightProfile": [0.2, 0.4, 0.6, 0.7, 0.7, 0.7, 0.8, 1, 1]
+```
+
 Les énumérations sont écrites **par leur nom** et les couleurs en hexadécimal, pour deux raisons
 concrètes : insérer plus tard une forme de coque au milieu de la liste ne doit pas transformer
 silencieusement tous les darts enregistrés en wedges, et une livrée doit se relire d'un coup d'œil.
@@ -378,6 +428,7 @@ ou édité à la main :
 | Un réglage inconnu | Il est ignoré |
 | Une valeur d'énumération inconnue | Retour au défaut, signalé dans la barre d'état |
 | Une valeur hors limites | Ramenée dans la plage, signalée |
+| Un point de profil illisible | Ramené à 0, signalé ; le reste de la courbe est conservé |
 | Un JSON qui n'est pas un design | Refusé, avec la raison |
 
 C'est autre chose que l'export `.glb` : celui-ci écrit la géométrie pour Unity et ne se rouvre pas
@@ -440,6 +491,8 @@ src/ShipDesign.Core/Procedural/     net7.0, sans WPF
   VoxelAmbientOcclusion.cs          occlusion par coin, façon Minecraft
   VoxelShadowCaster.cs              ombres portées par lancer de rayon
   VoxelTint.cs / ColorMath.cs       variation de teinte par bloc
+  HullShape.cs                      les douze planformes et leurs profils
+  HullProfile.cs                    une courbe de coque dessinée à la main
   ShipParameters.cs                 tous les réglages
   ShipSilhouette.cs                 les huit préréglages
   ShipAnchors.cs                    où chaque groupe de réglages s'accroche
@@ -449,6 +502,7 @@ src/ShipDesign.Core/Procedural/     net7.0, sans WPF
 src/ShipDesign.App/                 net7.0-windows, WPF + HelixToolkit
   MainWindow.xaml(.cs)              rail, vue 3D, épingles, cadrage
   ParameterPanels.xaml              les huit panneaux ancrés
+  Controls/HullProfileEditor.cs     l'éditeur de courbe du panneau Forme
   StudioWindow / SheetWindow        rendu studio et planche
   Rendering/                        maillage studio, palette, bloom
 ```

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ShipDesign.Core.Procedural;
@@ -53,6 +53,66 @@ public sealed class ShipColorJsonConverter : JsonConverter<ShipColor>
 
         colour = ShipColor.FromBytes(r, g, b);
         return true;
+    }
+}
+
+/// <summary>
+/// Writes a <see cref="HullProfile"/> as a plain array of numbers, <c>[0.1, 0.42, ...]</c>.
+///
+/// The class is a wrapper around one float array, and left to itself the serializer would write
+/// <c>{"Stations":[...]}</c> -- a level of nesting that says nothing, in the one part of the file a
+/// person is most likely to want to nudge by hand. An array is also what the reader accepts, so a
+/// curve can be typed into a design file directly.
+///
+/// Everything else the format needs -- clamping to 0..1, dropping a NaN, a list too short to be a
+/// curve -- is already the constructor's job, so a malformed profile costs its own shape and
+/// nothing more.
+/// </summary>
+public sealed class HullProfileJsonConverter : JsonConverter<HullProfile>
+{
+    private readonly List<string> _warnings;
+
+    public HullProfileJsonConverter(List<string> warnings) => _warnings = warnings;
+
+    public override HullProfile? Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            _warnings.Add($"Profil de coque illisible ({reader.TokenType}) : forme par défaut retenue.");
+            return null;
+        }
+
+        var stations = new List<float>();
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        {
+            if (reader.TokenType == JsonTokenType.Number && reader.TryGetSingle(out var value))
+            {
+                stations.Add(value);
+                continue;
+            }
+
+            // One bad station is not a bad curve: it becomes a zero and the rest is kept, which is
+            // visible on screen and fixable, where refusing the array would silently give back a
+            // dart and leave nothing to fix.
+            _warnings.Add($"Point de profil illisible ({reader.TokenType}) : ramené à 0.");
+            stations.Add(0f);
+            reader.Skip();
+        }
+
+        if (stations.Count >= HullProfile.MinStationCount)
+            return new HullProfile(stations);
+
+        _warnings.Add($"Profil de coque à {stations.Count} point(s) : il en faut au moins " +
+                      $"{HullProfile.MinStationCount}, forme par défaut retenue.");
+        return null;
+    }
+
+    public override void Write(Utf8JsonWriter writer, HullProfile value, JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var station in value.Stations)
+            writer.WriteNumberValue(MathF.Round(station, 4));
+        writer.WriteEndArray();
     }
 }
 

@@ -56,6 +56,11 @@ public sealed class HullShapeIconConverter : IValueConverter
         // left, so the notch is the shape's most recognisable feature at this size.
         [HullShape.SlottedDisc] =
             "M 4,3 L 16,3 L 16,8 L 22,8 A 11,8 0 0 1 22,14 L 16,14 L 16,19 L 4,19 L 4,14 L 12,14 L 12,8 L 4,8 Z",
+
+        // Not a planform: an outline that is deliberately none of the ones above it, drawn as a
+        // run of straight segments between points rather than as a curve, because what the option
+        // offers is the control points and not a shape.
+        [HullShape.Custom] = "M 2,11 L 10,5 L 19,8 L 29,3 L 38,7 L 42,11 L 38,15 L 29,19 L 19,14 L 10,17 Z",
     };
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
