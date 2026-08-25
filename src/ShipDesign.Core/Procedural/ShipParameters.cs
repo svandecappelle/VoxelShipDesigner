@@ -116,6 +116,23 @@ public sealed class ShipParameters
     /// at once, and a single curve driving both cannot say which.</summary>
     public HullProfile? CustomHeightProfile { get; set; }
 
+    /// <summary>
+    /// The hollow down the middle of a drawn hull: the inner half-width from bow to stern, on the
+    /// same scale as <see cref="CustomWidthProfile"/>. Null, and the hull is solid.
+    ///
+    /// The third curve, and the one that makes the drawn shape able to say anything the named ones
+    /// can. An outline alone only ever describes a solid lens: no slot between two mandibles, no
+    /// ring, no split bow. Every planform that has a hole in it has it because
+    /// <see cref="HullShapeProfile.InnerFractionAt"/> puts it there, and until this existed a drawn
+    /// hull had no way to ask.
+    ///
+    /// Absolute rather than a fraction of the outer width, which is what the named shapes use. A
+    /// constant fraction on an outline that is closing draws a V -- that is exactly the bug the
+    /// Falcon's jaws had -- and a curve someone drew as two parallel lines has to come out as two
+    /// parallel lines.
+    /// </summary>
+    public HullProfile? CustomInnerProfile { get; set; }
+
     /// <summary>Planform of the outboard hulls. Separate from <see cref="HullShape"/> so a
     /// trimaran can pair, say, a wedge centre hull with spindle outriggers. Ignored when
     /// <see cref="HullCount"/> is 1.</summary>

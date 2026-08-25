@@ -31,6 +31,17 @@ public sealed class HullProfileEditor : FrameworkElement
         new FrameworkPropertyMetadata(null,
             FrameworkPropertyMetadataOptions.BindsTwoWayByDefault | FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>
+    /// A second curve drawn behind the editable one and not touched by the pointer.
+    ///
+    /// The hollow needs it. Drawn on its own, an inner edge is a curve with nothing to be inner
+    /// *to* -- the one thing you need to see is how much material is left between it and the hull,
+    /// and that is a comparison the eye can only make if both are in the same box.
+    /// </summary>
+    public static readonly DependencyProperty ReferenceProperty = DependencyProperty.Register(
+        nameof(Reference), typeof(HullProfile), typeof(HullProfileEditor),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty BackgroundProperty = DependencyProperty.Register(
         nameof(Background), typeof(Brush), typeof(HullProfileEditor),
         new FrameworkPropertyMetadata(Frozen(0xFF, 0x0A, 0x1E, 0x30), FrameworkPropertyMetadataOptions.AffectsRender));
@@ -53,6 +64,12 @@ public sealed class HullProfileEditor : FrameworkElement
     {
         get => (HullProfile?)GetValue(ProfileProperty);
         set => SetValue(ProfileProperty, value);
+    }
+
+    public HullProfile? Reference
+    {
+        get => (HullProfile?)GetValue(ReferenceProperty);
+        set => SetValue(ReferenceProperty, value);
     }
 
     public Brush Background { get => (Brush)GetValue(BackgroundProperty); set => SetValue(BackgroundProperty, value); }
@@ -97,9 +114,34 @@ public sealed class HullProfileEditor : FrameworkElement
         var axisPen = new Pen(Faded(Stroke, 0.3), 1) { DashStyle = new DashStyle(new double[] { 2, 3 }, 0) };
         dc.DrawLine(axisPen, new Point(left, mid), new Point(left + span, mid));
 
-        // The outline: out along the top edge, back along its mirror. One closed figure rather than
-        // two curves, so what gets filled is the hull rather than the space above it.
+        // Behind everything, and unfilled: it is there to be measured against, not to be read as a
+        // shape in its own right.
+        if (Reference is { } reference)
+            dc.DrawGeometry(null, new Pen(Faded(Stroke, 0.34), 1), Outline(reference, left, span, mid, halfSpan));
+
+        dc.DrawGeometry(Fill, new Pen(Stroke, 1.4), Outline(profile, left, span, mid, halfSpan));
+
+        // Handles on the upper edge only. Both edges are the same number and dragging either would
+        // work, but two handles a station reads as two things to set.
+        var count = profile.Stations.Count;
+        for (var i = 0; i < count; i++)
+        {
+            var x = left + i / (double)(count - 1) * span;
+            var y = mid - profile.Stations[i] * halfSpan;
+            var active = i == _activeStation;
+
+            dc.DrawRectangle(active ? Accent : Background, new Pen(active ? Accent : Stroke, 1.4),
+                new Rect(x - PointHalf, y - PointHalf, PointHalf * 2, PointHalf * 2));
+        }
+
+    }
+
+    /// <summary>The curve as a closed figure: out along the top edge, back along its mirror. One
+    /// figure and not two curves, so what gets filled is the hull rather than the space above it.</summary>
+    private static StreamGeometry Outline(HullProfile profile, double left, double span, double mid, double halfSpan)
+    {
         var outline = new StreamGeometry();
+
         using (var ctx = outline.Open())
         {
             ctx.BeginFigure(new Point(left, mid - profile.At(0f) * halfSpan), isFilled: true, isClosed: true);
@@ -116,22 +158,9 @@ public sealed class HullProfileEditor : FrameworkElement
                 ctx.LineTo(new Point(left + u * span, mid + profile.At(u) * halfSpan), true, false);
             }
         }
+
         outline.Freeze();
-        dc.DrawGeometry(Fill, new Pen(Stroke, 1.4), outline);
-
-        // Handles on the upper edge only. Both edges are the same number and dragging either would
-        // work, but two handles a station reads as two things to set.
-        var count = profile.Stations.Count;
-        for (var i = 0; i < count; i++)
-        {
-            var x = left + i / (double)(count - 1) * span;
-            var y = mid - profile.Stations[i] * halfSpan;
-            var active = i == _activeStation;
-
-            dc.DrawRectangle(active ? Accent : Background, new Pen(active ? Accent : Stroke, 1.4),
-                new Rect(x - PointHalf, y - PointHalf, PointHalf * 2, PointHalf * 2));
-        }
-
+        return outline;
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)

@@ -269,6 +269,8 @@ panneau **Forme**.
 
 - **Plan — demi-largeur** : la coque vue de dessus, proue à gauche.
 - **Profil — demi-hauteur** : la même vue de côté.
+- **Creux — demi-largeur intérieure** : le vide au milieu, sur la même échelle que le plan, qui est
+  redessiné en trait fin derrière pour qu'on voie ce qu'il reste de matière entre les deux.
 
 Neuf points par courbe, régulièrement espacés de la proue à la poupe, qui ne se déplacent que
 **verticalement**. C'est une propriété du modèle et non une limitation de l'éditeur : les stations
@@ -281,9 +283,20 @@ l'échelle, les courbes ne donnent que la forme. `0` ferme la coque — au milie
 fermeture est rattrapée automatiquement, sinon la proue se détacherait et le balayage de fragments
 la supprimerait.
 
-Deux courbes et pas une seule, pour la raison qui sépare un coin d'un fuseau : le premier s'évase
-latéralement en restant plat, le second gonfle dans les deux axes à la fois, et une courbe unique
-ne peut pas dire lequel des deux on veut.
+Deux courbes pour l'enveloppe et pas une seule, pour la raison qui sépare un coin d'un fuseau : le
+premier s'évase latéralement en restant plat, le second gonfle dans les deux axes à la fois, et une
+courbe unique ne peut pas dire lequel des deux on veut.
+
+La troisième est le **creux**, et c'est elle qui rend la forme libre capable de tout ce que les
+formes nommées savent faire. Un contour seul ne décrit qu'une **lentille pleine** : pas de fente
+entre deux mandibules, pas d'anneau, pas de proue fendue. Chaque planforme qui a un trou l'a parce
+qu'elle le déclare, et jusqu'ici la forme libre n'avait aucun moyen de le demander — les mâchoires
+du Faucon n'étaient atteignables que parce que `Disque fendu` les code en dur.
+
+Le creux est **absolu**, pas une fraction du contour, contrairement aux formes nommées. Une fraction
+constante sur un contour qui se referme dessine un V — c'était exactement le défaut des mâchoires du
+Faucon — et deux lignes tracées parallèles doivent sortir parallèles. Passer d'un `Disque fendu` ou
+d'un `Anneau` à `Libre` recopie donc aussi son trou, converti sur cette échelle.
 
 **Choisir « Libre » recopie d'abord la forme affichée.** Le premier geste sur une coque libre doit
 être de déformer une courbe, pas d'en construire une depuis une ligne plate — et c'est le seul
@@ -327,6 +340,19 @@ côté où l'on travaille. Il appartient au calque, donc il est enregistré avec
 Un **geste entier vaut une retouche** : un glissé pose une seule étape d'annulation et déclenche un
 seul remaillage, au relâchement. Pendant le geste, les voxels sont dessinés en surimpression pour
 que le retour soit immédiat sans attendre le maillage.
+
+L'interrupteur **Rectangle** change le geste plutôt que l'outil : un glissé pose un rectangle au lieu
+d'une traînée, dans le plan de la face d'abord cliquée. Un modificateur et non un quatrième outil,
+parce que c'est ce qui le rend utile — un rectangle à poser est une plaque, un rectangle à effacer
+est une fente, un rectangle à peindre est un marquage. Trois choses de plus pour un seul
+interrupteur. La brosse devient alors l'**épaisseur** : de combien la plaque déborde de la face, ou
+de combien la fente y entre.
+
+Le rectangle est reconstruit entier à chaque mouvement, jamais accumulé : il est défini par deux
+coins et rien d'autre, donc revenir en arrière doit le **rétrécir** — mesuré, 284 retouches en le
+tirant en grand contre 148 en revenant à mi-course. Et il se calcule contre le **plan** de la face,
+pas contre le vaisseau : une plaque qui s'arrêterait là où le rayon cesse de trouver des voxels ne
+serait pas un rectangle, seulement la silhouette de ce qu'il y a derrière.
 
 `Ctrl+Z` annule, `Ctrl+Y` rétablit. L'annulation ne couvre que la sculpture, délibérément : chaque
 réglage est un curseur que l'on peut remettre où il était en le regardant, alors qu'un voxel effacé

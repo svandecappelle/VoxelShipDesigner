@@ -384,10 +384,18 @@
                                 Margin="0,0,0,9"
                                 ToolTip="Rayon en voxels. Au-delà de 1, la brosse ne touche que ce qui doit l'être : poser ne remplit que le vide, effacer et peindre ne touchent que la matière." />
 
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,9">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                             <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding SculptMirror}"
                                       Margin="0,0,8,0" />
                             <TextBlock Text="Miroir" FontSize="10.5" Foreground="{StaticResource TextDimBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,9"
+                                    ToolTip="Le glissé pose un rectangle au lieu d'une traînée, dans le plan de la face cliquée : une plaque à poser, une fente à effacer, un marquage à peindre. La brosse devient alors l'épaisseur.">
+                            <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding SculptBox}"
+                                      Margin="0,0,8,0" />
+                            <TextBlock Text="Rectangle" FontSize="10.5" Foreground="{StaticResource TextDimBrush}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
 

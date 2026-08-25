@@ -44,6 +44,10 @@ public sealed class SculptController
     private bool _dragging;
     private VoxelHit? _hover;
 
+    /// <summary>The face the rectangle gesture started on: its cell, and the axis and sign of the
+    /// face. Null between gestures, and for every freehand stroke.</summary>
+    private (int X, int Y, int Z, int Axis, int Sign)? _boxAnchor;
+
     /// <summary>How much larger than a voxel the preview and hover boxes are drawn. Enough to win
     /// the depth test against the face they sit on: at exactly one voxel a repaint would be drawn
     /// in the same plane as the plating it replaces and would flicker against it.</summary>
@@ -122,6 +126,7 @@ public sealed class SculptController
         if (!Active) return;
 
         _dragging = true;
+        _boxAnchor = null;
         _viewport.CaptureMouse();
         Paint(e.GetPosition(_viewport));
         e.Handled = true;
@@ -152,6 +157,7 @@ public sealed class SculptController
         if (!_dragging) return;
 
         _dragging = false;
+        _boxAnchor = null;
         _viewport.ReleaseMouseCapture();
         e.Handled = true;
 
@@ -168,6 +174,7 @@ public sealed class SculptController
         if (_dragging) _viewport.ReleaseMouseCapture();
 
         _dragging = false;
+        _boxAnchor = null;
         _stroke.Clear();
         _hover = null;
     }
@@ -201,6 +208,13 @@ public sealed class SculptController
     private void Paint(Point position)
     {
         if (_model.SculptTarget is not { } grid) return;
+
+        if (_model.SculptBox && _dragging)
+        {
+            PaintBox(grid, position);
+            return;
+        }
+
         if (Cast(position) is not { } hit) return;
 
         _hover = hit;
@@ -212,30 +226,136 @@ public sealed class SculptController
         for (var x = cx - reach; x <= cx + reach; x++)
         for (var y = cy - reach; y <= cy + reach; y++)
         for (var z = cz - reach; z <= cz + reach; z++)
-        {
-            // A brush wider than one voxel would otherwise repaint the hull it is building against:
-            // placing only fills what is empty, erasing and painting only touch what is there. The
-            // grid consulted is the sculpted one, so voxels put down by an earlier stroke count.
-            var filled = grid.IsFilled(x, y, z) || _stroke.TryGetValue((x, y, z), out var pending) && pending is not null;
-
-            var wanted = _model.SculptTool switch
-            {
-                SculptTool.Place when !filled => (VoxelMaterial?)_model.SculptMaterial,
-                SculptTool.Paint when filled => _model.SculptMaterial,
-                SculptTool.Erase when filled => null,
-                _ => (VoxelMaterial?)null,
-            };
-
-            if (_model.SculptTool != SculptTool.Erase && wanted is null) continue;
-            if (_model.SculptTool == SculptTool.Erase && !filled) continue;
-
-            if (_stroke.TryGetValue((x, y, z), out var already) && already == wanted) continue;
-
-            _stroke[(x, y, z)] = wanted;
-            added = true;
-        }
+            added |= Consider(grid, x, y, z);
 
         if (added) Redraw();
+    }
+
+    /// <summary>
+    /// The rectangle gesture: the first cell of the drag fixes a face, and every move since then
+    /// re-lays the whole rectangle from that cell to wherever the pointer is in the face's plane.
+    ///
+    /// Rebuilt from scratch on every move rather than accumulated. A rectangle is defined by its two
+    /// corners and nothing else, so dragging back over ground already covered has to *shrink* it --
+    /// which an accumulating stroke cannot do, and which is most of what makes a rectangle feel like
+    /// a rectangle rather than a very wide brush.
+    /// </summary>
+    private void PaintBox(VoxelGrid grid, Point position)
+    {
+        if (_boxAnchor is null)
+        {
+            if (Cast(position) is not { } start) return;
+
+            _hover = start;
+
+            var cell = _model.SculptTool == SculptTool.Place ? start.Against : start.Voxel;
+            var axis = start.NormalX != 0 ? 0 : start.NormalY != 0 ? 1 : 2;
+            var sign = axis == 0 ? start.NormalX : axis == 1 ? start.NormalY : start.NormalZ;
+
+            _boxAnchor = (cell.X, cell.Y, cell.Z, axis, sign);
+        }
+
+        var anchor = _boxAnchor.Value;
+        if (FarCorner(anchor, position) is not { } far) return;
+
+        _stroke.Clear();
+
+        // Thickness runs out from the face when placing and into it when erasing or painting: a
+        // plate stands on the hull, a slot is cut into it.
+        var depth = Math.Max(1, _model.SculptRadius);
+        var into = _model.SculptTool == SculptTool.Place ? anchor.Sign : -anchor.Sign;
+
+        var lowX = Math.Min(anchor.X, far.X);
+        var highX = Math.Max(anchor.X, far.X);
+        var lowY = Math.Min(anchor.Y, far.Y);
+        var highY = Math.Max(anchor.Y, far.Y);
+        var lowZ = Math.Min(anchor.Z, far.Z);
+        var highZ = Math.Max(anchor.Z, far.Z);
+
+        for (var layer = 0; layer < depth; layer++)
+        {
+            var offX = anchor.Axis == 0 ? into * layer : 0;
+            var offY = anchor.Axis == 1 ? into * layer : 0;
+            var offZ = anchor.Axis == 2 ? into * layer : 0;
+
+            for (var x = lowX; x <= highX; x++)
+            for (var y = lowY; y <= highY; y++)
+            for (var z = lowZ; z <= highZ; z++)
+                Consider(grid, x + offX, y + offY, z + offZ);
+        }
+
+        Redraw();
+    }
+
+    /// <summary>
+    /// Where the pointer is in the plane of the face the gesture started on.
+    ///
+    /// Against the plane and not against the ship. A rectangle drawn on a hull has to be able to
+    /// reach past the edge of what it is drawn on -- a plate that stops wherever the ray stopped
+    /// finding voxels is not a rectangle, it is a silhouette of the hull behind it.
+    /// </summary>
+    private (int X, int Y, int Z)? FarCorner((int X, int Y, int Z, int Axis, int Sign) anchor, Point position)
+    {
+        var ray = Viewport3DHelper.Point2DtoRay3D(_viewport.Viewport, position);
+        if (ray is null) return null;
+
+        var scale = VoxelShipGrower.VoxelSize;
+
+        var origin = new[] { ray.Origin.X / scale, ray.Origin.Y / scale, ray.Origin.Z / scale };
+        var direction = new[] { ray.Direction.X, ray.Direction.Y, ray.Direction.Z };
+
+        var length = Math.Sqrt(direction.Sum(d => d * d));
+        if (length < 1e-9) return null;
+        for (var i = 0; i < 3; i++) direction[i] /= length;
+
+        var plane = anchor.Axis == 0 ? anchor.X : anchor.Axis == 1 ? anchor.Y : anchor.Z;
+        var along = direction[anchor.Axis];
+
+        // Edge-on: the plane projects to a line and there is no sensible answer, so the rectangle
+        // simply stops growing until the view moves.
+        if (Math.Abs(along) < 1e-6) return null;
+
+        var t = (plane - origin[anchor.Axis]) / along;
+        if (t <= 0) return null;
+
+        var point = new[]
+        {
+            origin[0] + direction[0] * t,
+            origin[1] + direction[1] * t,
+            origin[2] + direction[2] * t,
+        };
+
+        return ((int)Math.Round(point[0]), (int)Math.Round(point[1]), (int)Math.Round(point[2]));
+    }
+
+    /// <summary>
+    /// Decides one cell the way the current tool would, and records it if that changes anything.
+    ///
+    /// Shared by the freehand and rectangle gestures so the two cannot come to disagree about what a
+    /// tool means. It is also where a brush wider than one voxel is kept from repainting the hull it
+    /// is building against: placing only fills what is empty, erasing and painting only touch what
+    /// is there. The grid consulted is the sculpted one, so voxels from an earlier stroke count.
+    /// </summary>
+    private bool Consider(VoxelGrid grid, int x, int y, int z)
+    {
+        var filled = grid.IsFilled(x, y, z)
+                     || _stroke.TryGetValue((x, y, z), out var pending) && pending is not null;
+
+        var wanted = _model.SculptTool switch
+        {
+            SculptTool.Place when !filled => (VoxelMaterial?)_model.SculptMaterial,
+            SculptTool.Paint when filled => _model.SculptMaterial,
+            SculptTool.Erase when filled => null,
+            _ => (VoxelMaterial?)null,
+        };
+
+        if (_model.SculptTool != SculptTool.Erase && wanted is null) return false;
+        if (_model.SculptTool == SculptTool.Erase && !filled) return false;
+
+        if (_stroke.TryGetValue((x, y, z), out var already) && already == wanted) return false;
+
+        _stroke[(x, y, z)] = wanted;
+        return true;
     }
 
     /// <summary>

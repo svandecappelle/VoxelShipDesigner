@@ -1120,10 +1120,12 @@ public static class VoxelShipGrower
         var inner = new int[len];
         for (var z = 0; z < len; z++)
         {
-            var fraction = HullShapeProfile.InnerFractionAt(shape, z / (float)(len - 1));
-            if (fraction <= 0f) continue;
+            var hollow = HullShapeProfile.InnerHalfWidthAt(
+                shape, z / (float)(len - 1), halfWidth[z], maxHW, p.CustomInnerProfile);
 
-            var candidate = (int)MathF.Round(halfWidth[z] * fraction);
+            if (hollow <= 0f) continue;
+
+            var candidate = (int)MathF.Round(hollow);
             inner[z] = Math.Max(0, Math.Min(candidate, halfWidth[z] - minRimVoxels));
         }
 

@@ -316,6 +316,22 @@ public static class HullShapeProfile
     }
 
     /// <summary>
+    /// The hollow's half-width at <paramref name="u"/>, in voxels, for whichever way this planform
+    /// describes its hole.
+    ///
+    /// The named shapes give a fraction of the outline, which is right for them: a ring's band and a
+    /// fork's prongs are proportions of the hull they are cut from, and they stay proportions when
+    /// the ship is resized. A drawn hull gives an absolute width instead, because a fraction that
+    /// stays constant while the outline closes is a V, and someone who drew two parallel lines meant
+    /// two parallel lines.
+    /// </summary>
+    public static float InnerHalfWidthAt(
+        HullShape shape, float u, float outerHalfWidth, float maxHalfWidth, HullProfile? custom) =>
+        shape == HullShape.Custom
+            ? (custom?.At(u) ?? 0f) * maxHalfWidth
+            : InnerFractionAt(shape, u) * outerHalfWidth;
+
+    /// <summary>
     /// Inner-over-outer half-width for a concentric annulus of relative inner radius
     /// <paramref name="k"/>, at position <paramref name="u"/> along the disc.
     /// </summary>

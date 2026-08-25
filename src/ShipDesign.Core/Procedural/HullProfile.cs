@@ -128,4 +128,16 @@ public sealed class HullProfile
     /// <summary>The height profile of a named planform, as control points.</summary>
     public static HullProfile HeightOf(HullShape shape, float taper, int stationCount = DefaultStationCount) =>
         Sample(u => HullShapeProfile.HeightAt(shape, u, taper), stationCount);
+
+    /// <summary>
+    /// The hollow of a named planform, as control points on the same scale as the outline.
+    ///
+    /// Converted out of the fraction the named shapes carry, so switching a ring or a slotted disc
+    /// to the drawn shape hands over a hole that is actually where its hole was -- rather than the
+    /// solid hull the drawn shape would otherwise start from, which is not the shape that was on
+    /// screen a moment earlier.
+    /// </summary>
+    public static HullProfile InnerOf(HullShape shape, float taper, int stationCount = DefaultStationCount) =>
+        Sample(u => HullShapeProfile.InnerFractionAt(shape, u) * HullShapeProfile.WidthAt(shape, u, taper),
+            stationCount);
 }

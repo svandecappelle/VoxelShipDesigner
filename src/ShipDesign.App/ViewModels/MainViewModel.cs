@@ -171,6 +171,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set { _parameters.CustomHeightProfile = value; OnPropertyChanged(); Rebuild(); }
     }
 
+    public HullProfile? CustomInnerProfile
+    {
+        get => _parameters.CustomInnerProfile;
+        set { _parameters.CustomInnerProfile = value; OnPropertyChanged(); Rebuild(); }
+    }
+
     /// <summary>Name of the planform the curves would be taken back to, so the button that does it
     /// can say which one it means. "Réinitialiser" alone, on a hull that no longer looks like
     /// anything in the picker, is a button whose effect cannot be guessed before pressing it.</summary>
@@ -186,8 +192,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (overwrite || _parameters.CustomHeightProfile is null)
             _parameters.CustomHeightProfile = HullProfile.HeightOf(source, _parameters.Taper);
 
+        // Seeded even when it comes out flat, so the editor always has a curve to bend. A null third
+        // profile and a drawn line of zeroes mean the same solid hull, and only one of them can be
+        // dragged.
+        if (overwrite || _parameters.CustomInnerProfile is null)
+            _parameters.CustomInnerProfile = HullProfile.InnerOf(source, _parameters.Taper);
+
         OnPropertyChanged(nameof(CustomWidthProfile));
         OnPropertyChanged(nameof(CustomHeightProfile));
+        OnPropertyChanged(nameof(CustomInnerProfile));
         OnPropertyChanged(nameof(CustomProfileSourceName));
     }
 
@@ -389,7 +402,28 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set { _sculptMaterial = value; OnPropertyChanged(); }
     }
 
-    /// <summary>Brush radius in voxels: 1 is a single voxel, larger is a cube of them.</summary>
+    private bool _sculptBox;
+
+    /// <summary>
+    /// Whether a drag lays a rectangle instead of a freehand trail.
+    ///
+    /// A modifier on the three tools rather than a fourth tool, which is what makes it worth having:
+    /// a rectangle to place is a panel, a rectangle to erase is a slot, and a rectangle to paint is
+    /// a marking. Three more things from one switch, where a "box" tool would have given one.
+    ///
+    /// The gesture runs in the plane of the face that was first clicked, so it stays on the surface
+    /// being worked even where the drag leaves the ship entirely -- a rectangle that had to keep
+    /// hitting the hull could not reach its own far corner.
+    /// </summary>
+    public bool SculptBox
+    {
+        get => _sculptBox;
+        set { _sculptBox = value; OnPropertyChanged(); }
+    }
+
+    /// <summary>Brush radius in voxels: 1 is a single voxel, larger is a cube of them. With the
+    /// rectangle gesture it is the depth instead: how far the plate stands off the face, or how deep
+    /// the slot is cut into it.</summary>
     public int SculptRadius
     {
         get => _sculptRadius;

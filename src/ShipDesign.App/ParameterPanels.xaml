@@ -67,6 +67,18 @@
                     <TextBlock Text="poupe" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Right" />
                 </Grid>
 
+                <TextBlock Text="Creux — demi-largeur intérieure" Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,6" />
+                <c:HullProfileEditor Profile="{Binding CustomInnerProfile}" Reference="{Binding CustomWidthProfile}"
+                                     Height="76"
+                                     Background="{StaticResource BgDeepBrush}"
+                                     Stroke="{StaticResource AccentAmberBrush}"
+                                     Accent="{StaticResource LineCyanBrush}"
+                                     ToolTip="Le vide au milieu de la coque, sur la même échelle que le contour — dessiné en trait fin derrière. À zéro la coque est pleine. C'est la seule façon d'obtenir une fente entre deux mandibules, un anneau ou une proue fendue : un contour seul ne décrit qu'une lentille pleine." />
+                <Grid Margin="0,2,0,8">
+                    <TextBlock Text="proue" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                    <TextBlock Text="poupe" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Right" />
+                </Grid>
+
                 <Button Style="{StaticResource SecondaryButtonStyle}" FontSize="10"
                         Command="{Binding ResetCustomProfilesCommand}"
                         Content="{Binding CustomProfileSourceName}"
