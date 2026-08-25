@@ -671,7 +671,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// application already works at -- and because the number rises as a cube: a solid shape at 110
     /// measured 1.37 million voxels, which is a ship nobody can orbit.</summary>
     private int _importedHullDetail = 96;
-    private bool _importedHullUpright;
+    private MeshOrientation _importedHullOrientation = MeshOrientation.Identity;
 
     /// <summary>Where an import stops being comfortable to orbit. Measured against the same ceiling
     /// the procedural budget was set from: past about a million voxels the viewport stops being able
@@ -710,11 +710,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool ImportedHullUpright
+    public string ImportedHullUpLabel => _importedHullOrientation.UpAxis;
+
+    private void TurnImportedHull(object? axis)
     {
-        get => _importedHullUpright;
-        set { _importedHullUpright = value; OnPropertyChanged(); RevoxeliseHull(); }
+        _importedHullOrientation = Turn(_importedHullOrientation, axis);
+        OnPropertyChanged(nameof(ImportedHullUpLabel));
+        RevoxeliseHull();
     }
+
+    /// <summary>The shared quarter-turn, so both imports mean the same thing by the same button.</summary>
+    private static MeshOrientation Turn(MeshOrientation orientation, object? axis) => (axis as string) switch
+    {
+        "X" => orientation.PitchedUp(),
+        "Y" => orientation.Yawed(),
+        "Z" => orientation.Rolled(),
+        _ => MeshOrientation.Identity,
+    };
 
     private void ImportHull()
     {
@@ -748,7 +760,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (_importedHullSource is not { Count: > 0 } source) return;
 
-        var oriented = _importedHullUpright ? MeshFile.ZUpToYUp(source) : source;
+        var oriented = MeshFile.Oriented(source, _importedHullOrientation);
 
         var stopwatch = Stopwatch.StartNew();
         var result = MeshVoxeliser.Voxelise(oriented, _importedHullDetail);
@@ -831,7 +843,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _importedName = "";
     private float _importedScale = 0.25f;
     private float _importedStation = 0.5f;
-    private bool _importedUpright;
+    private MeshOrientation _importedOrientation = MeshOrientation.Identity;
 
     public string ImportedName => _importedName;
 
@@ -857,13 +869,22 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set { _importedStation = Math.Clamp(value, 0f, 1f); OnPropertyChanged(); Revoxelise(); }
     }
 
-    /// <summary>Whether the source was modelled Z-up. glTF says Y, enough exporters disagree that a
-    /// part arriving on its side is the likeliest thing to go wrong on an import, and one flip
-    /// covers the case that actually happens.</summary>
-    public bool ImportedUpright
+    /// <summary>Which way up the part is set down, and what the turn buttons act on.</summary>
+    public string ImportedUpLabel => _importedOrientation.UpAxis;
+
+    /// <summary>
+    /// Turns the part a quarter turn about one of the ship's axes, or sets it back as authored.
+    ///
+    /// One button per axis and not a picker of which model axis is up, because nobody knows which
+    /// way up their file is -- what they have is a part on screen that is lying wrong. Press the
+    /// button that fixes it, look again. Four presses of any one of them returns to where it
+    /// started, so nothing is ever stuck.
+    /// </summary>
+    private void TurnImport(object? axis)
     {
-        get => _importedUpright;
-        set { _importedUpright = value; OnPropertyChanged(); Revoxelise(); }
+        _importedOrientation = Turn(_importedOrientation, axis);
+        OnPropertyChanged(nameof(ImportedUpLabel));
+        Revoxelise();
     }
 
     private void ImportMesh()
@@ -908,7 +929,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (_importedSource is not { Count: > 0 } source) return;
 
-        var oriented = _importedUpright ? MeshFile.ZUpToYUp(source) : source;
+        var oriented = MeshFile.Oriented(source, _importedOrientation);
 
         var shipLength = _grownHull is { IsEmpty: false } hull
             ? hull.MaxZ - hull.MinZ + 1
@@ -935,6 +956,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
               $"{result.Length}×{result.Width}×{result.Height}, {solidity}."
             : $"« {_importedName} » : {cells.Count:N0} voxels, {result.Length}×{result.Width}×{result.Height}.";
 
+        // Raised here and not only where the file was chosen: the controls that adjust an import
+        // hang off these, and anything that sets a source and rasterises it has to bring them with
+        // it. One caller doing the notifying is one caller away from a panel that never appears.
+        OnPropertyChanged(nameof(HasImportSource));
+        OnPropertyChanged(nameof(ImportedName));
         OnPropertyChanged(nameof(HasImport));
         OnPropertyChanged(nameof(ImportedCount));
         Rebuild();
@@ -1086,6 +1112,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand ClearImportCommand { get; }
     public ICommand ImportHullCommand { get; }
     public ICommand ReturnToGeneratorCommand { get; }
+    public ICommand TurnImportCommand { get; }
+    public ICommand TurnImportedHullCommand { get; }
 
     public MainViewModel()
     {
@@ -1114,6 +1142,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ClearImportCommand = new RelayCommand(_ => ClearImport(), _ => HasImport);
         ImportHullCommand = new RelayCommand(_ => ImportHull());
         ReturnToGeneratorCommand = new RelayCommand(_ => ReturnToGenerator(), _ => IsImportedHull);
+        TurnImportCommand = new RelayCommand(TurnImport);
+        TurnImportedHullCommand = new RelayCommand(TurnImportedHull);
         SaveDesignCommand = new RelayCommand(_ => SaveDesign());
         OpenDesignCommand = new RelayCommand(_ => OpenDesign());
 

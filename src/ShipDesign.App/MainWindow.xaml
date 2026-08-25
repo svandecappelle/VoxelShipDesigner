@@ -375,13 +375,44 @@
                                 Visibility="{Binding HasImportedHullSource, Converter={StaticResource BooleanToVisibilityConverter}}"
                                 ToolTip="Voxels sur le plus grand côté. Trop peu et une coque modélisée revient en motte ; trop et la vue a un million de voxels à faire tourner." />
 
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Center"
-                                    Visibility="{Binding HasImportedHullSource, Converter={StaticResource BooleanToVisibilityConverter}}"
-                                    ToolTip="À cocher si le modèle a été construit avec Z vers le haut.">
-                            <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding ImportedHullUpright}"
-                                      Margin="0,0,8,0" />
-                            <TextBlock Text="Source Z-haut" FontSize="10.5" Foreground="{StaticResource TextDimBrush}"
-                                       VerticalAlignment="Center" />
+                        <StackPanel Margin="0,9,0,0"
+                                    Visibility="{Binding HasImportedHullSource, Converter={StaticResource BooleanToVisibilityConverter}}">
+        <!-- Une touche par axe du *vaisseau*, pas un choix de « quel axe du
+             modèle est en haut » : personne ne sait dans quel sens son fichier
+             a été construit, ce qu'on a c'est une pièce à l'écran qui est
+             couchée de travers. On appuie sur celle qui la redresse, on
+             regarde. Quatre appuis sur n'importe laquelle ramènent au départ,
+             donc rien n'est jamais coincé. -->
+        <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5"
+                   Text="{Binding ImportedHullUpLabel, StringFormat='Haut : {0}'}" />
+        <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Content="BASCULER" Style="{StaticResource SecondaryButtonStyle}"
+                    Command="{Binding TurnImportedHullCommand}" CommandParameter="X"
+                    FontSize="9" Padding="0,5" Margin="0,0,3,0"
+                    ToolTip="Quart de tour autour du maître-bau : la proue se lève, la quille avance. Redresse un modèle arrivé debout sur sa poupe." />
+            <Button Grid.Column="1" Content="PIVOTER" Style="{StaticResource SecondaryButtonStyle}"
+                    Command="{Binding TurnImportedHullCommand}" CommandParameter="Y"
+                    FontSize="9" Padding="0,5" Margin="3,0,0,0"
+                    ToolTip="Quart de tour autour de la verticale : la proue part vers tribord. Redresse un modèle arrivé de travers." />
+        </Grid>
+        <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Content="ROULER" Style="{StaticResource SecondaryButtonStyle}"
+                    Command="{Binding TurnImportedHullCommand}" CommandParameter="Z"
+                    FontSize="9" Padding="0,5" Margin="0,0,3,0"
+                    ToolTip="Quart de tour autour de la longueur : le pont bascule vers bâbord. Redresse un modèle couché sur le flanc — et, appuyé deux fois, un modèle arrivé à l'envers." />
+            <Button Grid.Column="1" Content="REMETTRE" Style="{StaticResource SecondaryButtonStyle}"
+                    Command="{Binding TurnImportedHullCommand}" CommandParameter="0"
+                    FontSize="9" Padding="0,5" Margin="3,0,0,0"
+                    ToolTip="Repose le modèle tel que son auteur l'a laissé." />
+        </Grid>
                         </StackPanel>
 
                         <Grid Margin="0,9,0,8">
@@ -401,9 +432,14 @@
                 <!-- Cleared of the view toolbar above it, and held to a fixed width: the material
                      row is a wrap panel, and left to size itself it stretched the panel across a
                      third of the viewport rather than wrapping into two lines. -->
+                <!-- Stretched between the view toolbar and the stats panel rather than growing
+                     downward from the top: with the import controls on it, the column is taller than
+                     a short window has room for, and it was running straight over the readout in the
+                     corner. Bounded and scrolled, it stops wherever the window stops. -->
                 <Border Style="{StaticResource HudPanelStyle}" Padding="11,9"
-                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,60,0,0"
+                        HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="16,60,0,150"
                         Visibility="{Binding Sculpting, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Width="204">
 
                         <TextBlock Text="SCULPTURE" FontFamily="{StaticResource DisplayFont}" FontSize="11"
@@ -526,13 +562,42 @@
                                     Value="{Binding ImportedStation}" Margin="0,0,0,8"
                                     ToolTip="Où la pièce se pose, 0 à la proue et 1 à la poupe. Elle repose sur la surface qu'elle trouve." />
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
-                                        ToolTip="À cocher si le modèle a été construit avec Z vers le haut : il arrive sinon couché sur le flanc.">
-                                <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding ImportedUpright}"
-                                          Margin="0,0,8,0" />
-                                <TextBlock Text="Source Z-haut" FontSize="10.5" Foreground="{StaticResource TextDimBrush}"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
+                            <!-- Une touche par axe du *vaisseau*, pas un choix de « quel axe du
+                                 modèle est en haut » : personne ne sait dans quel sens son fichier
+                                 a été construit, ce qu'on a c'est une pièce à l'écran qui est
+                                 couchée de travers. On appuie sur celle qui la redresse, on
+                                 regarde. Quatre appuis sur n'importe laquelle ramènent au départ,
+                                 donc rien n'est jamais coincé. -->
+                            <TextBlock Style="{StaticResource FieldLabelStyle}" Margin="0,0,0,5"
+                                       Text="{Binding ImportedUpLabel, StringFormat='Haut : {0}'}" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="BASCULER" Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding TurnImportCommand}" CommandParameter="X"
+                                        FontSize="9" Padding="0,5" Margin="0,0,3,0"
+                                        ToolTip="Quart de tour autour du maître-bau : la proue se lève, la quille avance. Redresse un modèle arrivé debout sur sa poupe." />
+                                <Button Grid.Column="1" Content="PIVOTER" Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding TurnImportCommand}" CommandParameter="Y"
+                                        FontSize="9" Padding="0,5" Margin="3,0,0,0"
+                                        ToolTip="Quart de tour autour de la verticale : la proue part vers tribord. Redresse un modèle arrivé de travers." />
+                            </Grid>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="ROULER" Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding TurnImportCommand}" CommandParameter="Z"
+                                        FontSize="9" Padding="0,5" Margin="0,0,3,0"
+                                        ToolTip="Quart de tour autour de la longueur : le pont bascule vers bâbord. Redresse un modèle couché sur le flanc — et, appuyé deux fois, un modèle arrivé à l'envers." />
+                                <Button Grid.Column="1" Content="REMETTRE" Style="{StaticResource SecondaryButtonStyle}"
+                                        Command="{Binding TurnImportCommand}" CommandParameter="0"
+                                        FontSize="9" Padding="0,5" Margin="3,0,0,0"
+                                        ToolTip="Repose le modèle tel que son auteur l'a laissé." />
+                            </Grid>
                         </StackPanel>
 
                         <Grid Margin="0,0,0,0"
@@ -545,6 +610,7 @@
                                 Visibility="{Binding HasImport, Converter={StaticResource BooleanToVisibilityConverter}}"
                                 ToolTip="Retire la géométrie importée, en une étape annulable" />
                     </StackPanel>
+                    </ScrollViewer>
                 </Border>
 
                 <!-- HUD: stats, bottom-left -->

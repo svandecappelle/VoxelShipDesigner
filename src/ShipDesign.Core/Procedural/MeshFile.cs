@@ -46,19 +46,22 @@ public static class MeshFile
     }
 
     /// <summary>
-    /// The same triangles, rotated so the model's own up axis becomes the ship's.
+    /// The same triangles, set down the way the orientation says.
     ///
-    /// glTF says Y is up, and enough exporters disagree in practice that a part arriving on its side
-    /// is the single most likely thing to go wrong on an import. One flip covers the case that
-    /// actually happens; anything past that is a modelling problem and belongs in the modeller.
+    /// Which way is up is the thing most likely to be wrong on an import: glTF says Y and enough
+    /// exporters disagree that a model arriving on its side is the normal case, not the exception.
+    /// The first version offered one flip, Z-up to Y-up, which covered that one case and nothing
+    /// else -- a model lying on its flank, or facing aft, had no answer at all.
     /// </summary>
-    public static IReadOnlyList<MeshVoxeliser.Triangle> ZUpToYUp(IReadOnlyList<MeshVoxeliser.Triangle> triangles)
+    public static IReadOnlyList<MeshVoxeliser.Triangle> Oriented(
+        IReadOnlyList<MeshVoxeliser.Triangle> triangles, MeshOrientation orientation)
     {
-        static Vector3 Turn(Vector3 v) => new(v.X, v.Z, -v.Y);
+        if (orientation.IsIdentity) return triangles;
 
         var turned = new List<MeshVoxeliser.Triangle>(triangles.Count);
         foreach (var (a, b, c) in triangles)
-            turned.Add(new MeshVoxeliser.Triangle(Turn(a), Turn(b), Turn(c)));
+            turned.Add(new MeshVoxeliser.Triangle(
+                orientation.Apply(a), orientation.Apply(b), orientation.Apply(c)));
 
         return turned;
     }

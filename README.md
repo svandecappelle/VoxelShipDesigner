@@ -408,9 +408,37 @@ Le fichier de design porte les voxels et non le chemin du fichier source : 7 775
 d'origine reconstruit le même vaisseau. Les deux curseurs, eux, ne restent vivants que tant que la
 source est chargée.
 
-Une seule rotation est offerte, **Source Z-haut**, parce que c'est la seule qui arrive vraiment :
-glTF dit Y en haut et assez d'exportateurs en décident autrement. Au-delà, l'orientation est un
-problème de modeleur.
+### Indiquer le haut et le bas
+
+Le sens dans lequel un maillage arrive est ce qui a le plus de chances d'être faux : glTF dit Y en
+haut, et assez d'exportateurs en décident autrement pour qu'une pièce couchée sur le flanc soit le
+cas courant plutôt que l'exception.
+
+Trois touches — **BASCULER**, **PIVOTER**, **ROULER** — donnent chacune un quart de tour autour d'un
+axe **du vaisseau**, et **REMETTRE** repose le modèle tel que son auteur l'a laissé.
+
+Une touche par axe plutôt qu'un choix de « quel axe du modèle est en haut », et c'est tout l'écart
+d'ergonomie : personne ne sait dans quel sens son fichier a été construit. Ce qu'on a, c'est une
+pièce à l'écran qui est de travers. On appuie sur celle qui la redresse, on regarde, on recommence
+si besoin. Quatre appuis sur n'importe laquelle ramènent au point de départ, donc rien n'est jamais
+coincé — et le bandeau rappelle en clair quel axe du modèle se retrouve en haut.
+
+Les trois touches atteignent **exactement les 24 orientations** possibles sans incliner l'objet, ni
+une de plus ni une de moins ; vérifié par parcours exhaustif. Aucune n'est un **miroir** — leur
+déterminant vaut +1 — donc une coque importée ne peut pas revenir inversée, ce qui serait un autre
+vaisseau.
+
+Vingt-quatre et pas une rotation libre, délibérément : le maillage est sur le point d'être tramé
+dans une grille cubique, et une coque tournée de trente degrés revient avec des escaliers sur chaque
+face qui était plane dans le modèle. La liberté coûterait exactement ce pour quoi on importait.
+
+L'orientation est stockée en **entiers** — « le X du vaisseau est le moins Z du modèle » — et non en
+matrice de flottants, qui dériverait après quelques dizaines d'appuis et finirait par tramer une
+coque à une fraction de degré du carré.
+
+Une version antérieure offrait une seule case, « Source Z-haut ». Elle couvrait ce cas-là et rien
+d'autre : un modèle couché sur le flanc, ou tourné vers l'arrière, ou simplement à l'envers, n'avait
+aucune réponse.
 
 ### Un vaisseau entier plutôt qu'une pièce
 
@@ -734,6 +762,7 @@ src/ShipDesign.Core/Procedural/     net7.0, sans WPF
   VoxelRay.cs                       quel voxel le pointeur vise, et par quelle face
   MeshVoxeliser.cs                  triangles -> voxels, coquille puis remplissage
   MeshFile.cs                       lecture glTF vers triangles
+  MeshOrientation.cs                les 24 façons de poser un modèle importé
   ShipParameters.cs                 tous les réglages
   ShipSilhouette.cs                 les huit préréglages
   ShipAnchors.cs                    où chaque groupe de réglages s'accroche
