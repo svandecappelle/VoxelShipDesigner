@@ -703,6 +703,18 @@ public static class VoxelShipGrower
         if (p.CockpitStyle != CockpitStyle.None)
             CarveCockpit(grid, p, preset, primary, lengthVoxels);
 
+        // Imported geometry goes in here, and the station is the whole point of the feature.
+        //
+        // Ahead of the surface pass, so the part gets panelled, seamed and lit like everything else
+        // and reads as belonging to the ship rather than as a smooth object glued onto it -- which
+        // is exactly what it would be if it arrived with the hand edits, at the far end. Behind the
+        // structural passes, so nothing is grown out of it: a wing rooted in an imported blob is not
+        // a wing, and the passes that seat structures measure the hull, not whatever is standing on
+        // it.
+        var imported = p.Imported is { IsEmpty: false }
+            ? Stamp(grid, p.Imported)
+            : null;
+
         DetailPass(grid, rng, p, hulls, lengthVoxels, maxHalfHeight);
 
         // Turrets go on after the surface detail, not before. The carving pass decides what is
@@ -713,9 +725,36 @@ public static class VoxelShipGrower
         if (p.TurretCount > 0)
             GrowTurrets(grid, p, primary, layout, lengthVoxels);
 
-        DropDetachedFragments(grid);
+        DropDetachedFragments(grid, imported);
 
         return new GrowResult(grid, lengthVoxels, DeriveAnchors(grid, p, preset, hulls, layout, lengthVoxels, maxHalfHeight));
+    }
+
+    /// <summary>Writes an imported part into the grid and reports which cells it owns, so the
+    /// fragment sweep can be told to leave them alone.</summary>
+    private static IReadOnlySet<(int X, int Y, int Z)> Stamp(VoxelGrid grid, ShipEditLayer part)
+    {
+        var owned = new HashSet<(int X, int Y, int Z)>(part.Count * (part.Mirror ? 2 : 1));
+
+        foreach (var (x, y, z, material) in part.Positioned(null))
+        {
+            if (material is null)
+            {
+                grid.Remove(x, y, z);
+                if (part.Mirror) grid.Remove(-x, y, z);
+                continue;
+            }
+
+            grid.Set(x, y, z, material.Value);
+            owned.Add((x, y, z));
+
+            if (!part.Mirror) continue;
+
+            grid.Set(-x, y, z, material.Value);
+            owned.Add((-x, y, z));
+        }
+
+        return owned;
     }
 
     /// <summary>
@@ -905,7 +944,10 @@ public static class VoxelShipGrower
     private static long Pack(int x, int y, int z) =>
         ((long)(x + PackBias) << 42) | ((long)(y + PackBias) << 21) | (uint)(z + PackBias);
 
-    public static int DropDetachedFragments(VoxelGrid grid)
+    /// <param name="spared">Voxels the sweep must not take, whatever they are attached to.
+    /// Imported geometry, which is placed by hand and may stand deliberately clear of the hull --
+    /// the sweep cannot tell that from a pass having gone wrong, so it is told.</param>
+    public static int DropDetachedFragments(VoxelGrid grid, IReadOnlySet<(int X, int Y, int Z)>? spared = null)
     {
         if (grid.Voxels.Count == 0) return 0;
 
@@ -967,7 +1009,10 @@ public static class VoxelShipGrower
             }
         }
 
-        var doomed = grid.Voxels.Keys.Where(k => !keep.Contains(Pack(k.X, k.Y, k.Z))).ToList();
+        var doomed = grid.Voxels.Keys
+            .Where(k => !keep.Contains(Pack(k.X, k.Y, k.Z)))
+            .Where(k => spared is null || !spared.Contains((k.X, k.Y, k.Z)))
+            .ToList();
         foreach (var (x, y, z) in doomed) grid.Remove(x, y, z);
         return doomed.Count;
     }

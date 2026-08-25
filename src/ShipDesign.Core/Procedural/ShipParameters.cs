@@ -414,6 +414,18 @@ public sealed class ShipParameters
     /// </summary>
     public ShipEditLayer? Edits { get; set; }
 
+    /// <summary>
+    /// Geometry voxelised out of an imported mesh, laid into the ship before the surface passes run.
+    ///
+    /// The same carrier as <see cref="Edits"/> and a different moment, which is the entire
+    /// distinction. A hand edit is the last word and goes on at the very end, untouched by anything;
+    /// an imported part is meant to be *part of the ship*, so it goes in early enough to be panelled
+    /// and lit with the rest. Neither ordering is right for both: a sculpted mast that the detail
+    /// pass had chewed over would not be what was drawn, and an imported dish left bare would sit on
+    /// the hull like a sticker.
+    /// </summary>
+    public ShipEditLayer? Imported { get; set; }
+
     public ShipColor HullColor { get; set; } = ShipColor.HullDefault;
     public ShipColor AccentColor { get; set; } = ShipColor.AccentDefault;
     public ShipColor EngineGlowColor { get; set; } = ShipColor.EngineGlowDefault;

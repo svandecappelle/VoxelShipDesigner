@@ -58,5 +58,7 @@ public sealed class ShipDesignDocument
 
     /// <summary>The lowest version that can reproduce these parameters exactly.</summary>
     public static int VersionFor(ShipParameters parameters) =>
-        parameters.Edits is { IsEmpty: false } ? 2 : ParametersOnlyVersion;
+        parameters.Edits is { IsEmpty: false } || parameters.Imported is { IsEmpty: false }
+            ? 2
+            : ParametersOnlyVersion;
 }

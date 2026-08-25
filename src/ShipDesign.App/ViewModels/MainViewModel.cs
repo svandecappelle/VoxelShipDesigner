@@ -465,8 +465,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// random ship and an opened file all replace the parameters outright, and losing an afternoon's
     /// sculpting to a misplaced click is exactly the case an undo exists for.
     /// </summary>
-    private readonly Stack<ShipEditLayer?> _undo = new();
-    private readonly Stack<ShipEditLayer?> _redo = new();
+    /// <summary>
+    /// Both layers together, because both are geometry put there by hand and one history over the
+    /// two is what a person means by "undo".
+    ///
+    /// Splitting them would give two stacks and no way to say which one Ctrl+Z should reach into --
+    /// and the answer would have to be "whichever was touched last", which is a history, so it would
+    /// end up back here anyway.
+    /// </summary>
+    private readonly record struct Sculpt(ShipEditLayer? Edits, ShipEditLayer? Imported);
+
+    private readonly Stack<Sculpt> _undo = new();
+    private readonly Stack<Sculpt> _redo = new();
+
+    private Sculpt Current => new(_parameters.Edits, _parameters.Imported);
 
     /// <summary>Depth of the stack. Bounded because a layer is a whole dictionary: fifty strokes on
     /// a large sculpt is memory worth keeping, five thousand is not.</summary>
@@ -488,7 +500,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             foreach (var layer in kept) _undo.Push(layer);
         }
 
-        _undo.Push(_parameters.Edits);
+        _undo.Push(Current);
         _redo.Clear();
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
@@ -554,8 +566,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (!CanUndo) return;
 
-        _redo.Push(_parameters.Edits);
-        _parameters.Edits = _undo.Pop();
+        _redo.Push(Current);
+        Restore(_undo.Pop());
         AfterUndoRedo();
     }
 
@@ -563,9 +575,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (!CanRedo) return;
 
-        _undo.Push(_parameters.Edits);
-        _parameters.Edits = _redo.Pop();
+        _undo.Push(Current);
+        Restore(_redo.Pop());
         AfterUndoRedo();
+    }
+
+    private void Restore(Sculpt sculpt)
+    {
+        _parameters.Edits = sculpt.Edits;
+        _parameters.Imported = sculpt.Imported;
     }
 
     private void AfterUndoRedo()
@@ -574,7 +592,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CanRedo));
         OnPropertyChanged(nameof(SculptCount));
         OnPropertyChanged(nameof(SculptMirror));
-        StatusText = SculptCount == 0 ? "Sculpture vide." : $"Sculpture : {SculptCount} voxels.";
+        OnPropertyChanged(nameof(HasImport));
+        OnPropertyChanged(nameof(ImportedCount));
+        StatusText = SculptCount == 0 && !HasImport
+            ? "Sculpture vide."
+            : $"Sculpture : {SculptCount} voxels, import {ImportedCount} voxels.";
 
         // A full rebuild, not a sculpt one. Undo can restore a layer that belonged to a different
         // ship -- the step recorded just before a silhouette replaced everything -- and the cached
@@ -597,10 +619,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void ForgetSculpt(string what)
     {
-        if (_parameters.Edits is null || _parameters.Edits.IsEmpty) return;
+        if ((_parameters.Edits is null || _parameters.Edits.IsEmpty) && !HasImport) return;
 
         RecordForUndo();
         _parameters.Edits = null;
+
+        // The import goes with it, and for the same reason: its coordinates were chosen against a
+        // hull that is about to be replaced.
+        _parameters.Imported = null;
+        _importedSource = null;
+        _importedName = "";
+        OnPropertyChanged(nameof(HasImport));
+        OnPropertyChanged(nameof(HasImportSource));
+        OnPropertyChanged(nameof(ImportedCount));
         StatusText = $"{what} — la sculpture précédente a été retirée, Ctrl+Z la rend.";
         OnPropertyChanged(nameof(SculptCount));
     }
@@ -616,6 +647,184 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SculptCount));
         StatusText = "Sculpture effacée. Ctrl+Z la rend.";
         RebuildSculpt();
+    }
+
+    // ---- Imported geometry -------------------------------------------------------------------
+
+    /// <summary>
+    /// The triangles the current import came from, kept so its size and station can be changed
+    /// without going back to the file.
+    ///
+    /// Not part of the design and not saved: what the design carries is the voxels, which is what
+    /// makes a saved ship reopen the same on a machine that has never seen the source file. This is
+    /// only what lets the two sliders stay live for as long as the application is open.
+    /// </summary>
+    private IReadOnlyList<MeshVoxeliser.Triangle>? _importedSource;
+
+    private string _importedName = "";
+    private float _importedScale = 0.25f;
+    private float _importedStation = 0.5f;
+    private bool _importedUpright;
+
+    public string ImportedName => _importedName;
+
+    /// <summary>Whether there is an import to adjust. The sliders below only mean anything while the
+    /// source is loaded; the voxels outlive it, but they cannot be re-fitted.</summary>
+    public bool HasImportSource => _importedSource is { Count: > 0 };
+
+    public bool HasImport => _parameters.Imported is { IsEmpty: false };
+
+    public int ImportedCount => _parameters.Imported?.Count ?? 0;
+
+    /// <summary>Longest side of the part, as a fraction of the ship's length.</summary>
+    public float ImportedScale
+    {
+        get => _importedScale;
+        set { _importedScale = Math.Clamp(value, 0.03f, 1.5f); OnPropertyChanged(); Revoxelise(); }
+    }
+
+    /// <summary>Where along the ship it sits, 0 at the bow and 1 at the stern.</summary>
+    public float ImportedStation
+    {
+        get => _importedStation;
+        set { _importedStation = Math.Clamp(value, 0f, 1f); OnPropertyChanged(); Revoxelise(); }
+    }
+
+    /// <summary>Whether the source was modelled Z-up. glTF says Y, enough exporters disagree that a
+    /// part arriving on its side is the likeliest thing to go wrong on an import, and one flip
+    /// covers the case that actually happens.</summary>
+    public bool ImportedUpright
+    {
+        get => _importedUpright;
+        set { _importedUpright = value; OnPropertyChanged(); Revoxelise(); }
+    }
+
+    private void ImportMesh()
+    {
+        var dialog = new OpenFileDialog { Filter = MeshImport.DialogFilter };
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            var triangles = MeshImport.Read(dialog.FileName);
+            if (triangles.Count == 0)
+            {
+                StatusText = "Ce fichier ne contient aucun triangle.";
+                return;
+            }
+
+            _importedSource = triangles;
+            _importedName = System.IO.Path.GetFileName(dialog.FileName);
+
+            OnPropertyChanged(nameof(ImportedName));
+            OnPropertyChanged(nameof(HasImportSource));
+
+            // Recorded before the layer changes, so one press takes the whole import back.
+            RecordForUndo();
+            Revoxelise(triangles.Count);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Import impossible : {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Rasterises the loaded mesh at the current size and drops it on the hull.
+    ///
+    /// Placed on the deck rather than at some coordinate: the ship is read from the grid that is
+    /// already on screen, so the part lands on the surface at the station asked for and the two
+    /// sliders are the only controls anyone needs to aim it. Centred across the beam, and the mirror
+    /// is off -- a part put on the centreline and mirrored would be built twice in the same place.
+    /// </summary>
+    private void Revoxelise(int? triangleCount = null)
+    {
+        if (_importedSource is not { Count: > 0 } source) return;
+
+        var oriented = _importedUpright ? MeshFile.ZUpToYUp(source) : source;
+
+        var shipLength = _grownHull is { IsEmpty: false } hull
+            ? hull.MaxZ - hull.MinZ + 1
+            : (int)MathF.Round(_parameters.Length / VoxelShipGrower.VoxelSize);
+
+        var result = MeshVoxeliser.Voxelise(oriented, (int)MathF.Round(shipLength * _importedScale));
+        if (result.IsEmpty)
+        {
+            StatusText = "Le maillage importé est vide à cette taille.";
+            return;
+        }
+
+        var (offsetX, offsetY, offsetZ) = Seat(result, shipLength);
+
+        var cells = new List<ShipEdit>(result.Cells.Count);
+        foreach (var (x, y, z) in result.Cells)
+            cells.Add(new ShipEdit(x + offsetX, y + offsetY, z + offsetZ, VoxelMaterial.Hull));
+
+        _parameters.Imported = new ShipEditLayer(cells, mirror: false);
+
+        var solidity = result.Solid ? "plein" : "creux (maillage non étanche)";
+        StatusText = triangleCount is { } count
+            ? $"« {_importedName} » importé : {count:N0} triangles → {cells.Count:N0} voxels, " +
+              $"{result.Length}×{result.Width}×{result.Height}, {solidity}."
+            : $"« {_importedName} » : {cells.Count:N0} voxels, {result.Length}×{result.Width}×{result.Height}.";
+
+        OnPropertyChanged(nameof(HasImport));
+        OnPropertyChanged(nameof(ImportedCount));
+        Rebuild();
+    }
+
+    /// <summary>Where the part goes: centred across the beam, at the requested station, standing on
+    /// whatever surface is under it.</summary>
+    private (int X, int Y, int Z) Seat(MeshVoxeliser.Result part, int shipLength)
+    {
+        var hull = _grownHull;
+
+        var minZ = hull?.MinZ ?? 0;
+        var centreZ = minZ + (int)MathF.Round(_importedStation * (shipLength - 1));
+
+        var offsetX = -part.Width / 2;
+        var offsetZ = centreZ - part.Length / 2;
+
+        // The deck under the middle of where the part will sit. Sampled across the part's own
+        // footprint rather than at one column: a single probe on a hull with a slot down it can
+        // easily find the bottom of the slot and bury the part in the hull.
+        var deck = int.MinValue;
+
+        if (hull is { IsEmpty: false })
+        {
+            for (var x = offsetX; x < offsetX + part.Width; x++)
+            for (var z = offsetZ; z < offsetZ + part.Length; z++)
+            for (var y = hull.MaxY; y >= hull.MinY; y--)
+            {
+                if (!hull.IsFilled(x, y, z)) continue;
+
+                if (y > deck) deck = y;
+                break;
+            }
+        }
+
+        // Nothing under it -- a station off the end of the ship -- so it goes on the mid-line rather
+        // than at the bottom of the world.
+        if (deck == int.MinValue) deck = hull?.MinY ?? 0;
+
+        return (offsetX, deck + 1, offsetZ);
+    }
+
+    private void ClearImport()
+    {
+        if (!HasImport) return;
+
+        RecordForUndo();
+        _parameters.Imported = null;
+        _importedSource = null;
+        _importedName = "";
+
+        StatusText = "Import retiré. Ctrl+Z le rend.";
+        OnPropertyChanged(nameof(HasImport));
+        OnPropertyChanged(nameof(HasImportSource));
+        OnPropertyChanged(nameof(ImportedName));
+        OnPropertyChanged(nameof(ImportedCount));
+        Rebuild();
     }
 
     public string SeedText { get => _seedText; set { _seedText = value; OnPropertyChanged(); } }
@@ -706,6 +915,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand RedoCommand { get; }
     public ICommand ClearSculptCommand { get; }
     public ICommand CleanSculptCommand { get; }
+    public ICommand ImportMeshCommand { get; }
+    public ICommand ClearImportCommand { get; }
 
     public MainViewModel()
     {
@@ -730,6 +941,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         RedoCommand = new RelayCommand(_ => Redo(), _ => CanRedo);
         ClearSculptCommand = new RelayCommand(_ => ClearSculpt(), _ => SculptCount > 0);
         CleanSculptCommand = new RelayCommand(_ => CleanSculpt(), _ => BuriedCount > 0);
+        ImportMeshCommand = new RelayCommand(_ => ImportMesh());
+        ClearImportCommand = new RelayCommand(_ => ClearImport(), _ => HasImport);
         SaveDesignCommand = new RelayCommand(_ => SaveDesign());
         OpenDesignCommand = new RelayCommand(_ => OpenDesign());
 

@@ -368,6 +368,48 @@ tirer à pile ou face. La grille, elle, sait encore. Le trajet est le classique 
 d'abord à la boîte du vaisseau — ce qui le rend à la fois exact et à peu près gratuit : 20 000 rayons
 en 3 ms.
 
+### Importer un maillage
+
+**IMPORTER UN MAILLAGE**, dans le même panneau, lit un fichier glTF, OBJ, STL, PLY ou OFF, le
+voxelise et le pose sur le pont. Deux curseurs suffisent à le viser : sa **taille**, rapportée à la
+longueur du vaisseau, et sa **station**, de la proue à la poupe. La pièce se pose sur la surface
+qu'elle trouve — le pont est relu sous toute son empreinte et non en un seul point, sinon une coque
+fendue l'enterrerait au fond de sa fente.
+
+Lire ne coûte presque rien : la bibliothèque qui écrit déjà les exports du projet les relit, et les
+autres formats sortent des lecteurs que HelixToolkit transporte depuis le premier viewport. Mesuré :
+15 076 triangles lus en 292 ms, voxelisés en 20 ms.
+
+La voxelisation se fait en deux temps, et c'est le second qui compte. Tramer les triangles donne une
+**coquille** — correcte, et creuse : chaque face intérieure est exposée, le maillage double, et une
+coupe montre un modèle en papier. Le remplissage inonde l'**extérieur** de la boîte englobante et
+garde tout ce que l'inondation n'a pas atteint : ni nombre d'enroulement, ni parité de rayon, ni
+hypothèse sur le sens des faces. Sur la même sphère, 2 510 voxels de coquille contre 7 775 remplis.
+Un cube OBJ de douze triangles ressort en 13³ exact.
+
+Cela suppose le maillage **fermé**. Un trou dans la surface laisse l'inondation entrer et la pièce
+revient creuse — correctement creuse, rien n'a été inventé, mais pas ce que voulait dire la personne
+qui l'importait. C'est signalé plutôt que caché.
+
+**L'import entre avant les passes de surface**, et c'est le choix qui décide de tout. Un calque de
+sculpture entre en dernier et rien ne le touche : c'est ce qu'il faut pour un mât dessiné à la main,
+qui doit sortir comme il a été tracé. Une pièce importée est censée faire *partie* du vaisseau, donc
+elle entre assez tôt pour être bardée, cousue et éclairée avec le reste. Mesuré sur la même pièce :
+245 voxels repris par la passe de détail en import, **zéro** en calque de sculpture.
+
+Elle est en revanche exemptée du balayage de fragments — vérifié, 7 775 voxels sur 7 775 survivent à
+huit voxels d'écart de la coque. Le balayage ne peut pas distinguer une pièce posée à l'écart d'une
+passe qui a mal tourné, alors on le lui dit.
+
+Le fichier de design porte les voxels et non le chemin du fichier source : 7 775 voxels tiennent en
+14 ko grâce au codage par plages, et un design rouvert sur une machine qui n'a jamais vu le maillage
+d'origine reconstruit le même vaisseau. Les deux curseurs, eux, ne restent vivants que tant que la
+source est chargée.
+
+Une seule rotation est offerte, **Source Z-haut**, parce que c'est la seule qui arrive vraiment :
+glTF dit Y en haut et assez d'exportateurs en décident autrement. Au-delà, l'orientation est un
+problème de modeleur.
+
 ### La sculpture suit le vaisseau
 
 Tous les autres réglages sont des proportions : ils s'adaptent quand le vaisseau change de taille.
@@ -660,6 +702,8 @@ src/ShipDesign.Core/Procedural/     net7.0, sans WPF
   HullProfile.cs                    une courbe de coque dessinée à la main
   ShipEditLayer.cs                  les retouches posées sur le vaisseau engendré
   VoxelRay.cs                       quel voxel le pointeur vise, et par quelle face
+  MeshVoxeliser.cs                  triangles -> voxels, coquille puis remplissage
+  MeshFile.cs                       lecture glTF vers triangles
   ShipParameters.cs                 tous les réglages
   ShipSilhouette.cs                 les huit préréglages
   ShipAnchors.cs                    où chaque groupe de réglages s'accroche
@@ -671,6 +715,7 @@ src/ShipDesign.App/                 net7.0-windows, WPF + HelixToolkit
   ParameterPanels.xaml              les huit panneaux ancrés
   Controls/HullProfileEditor.cs     l'éditeur de courbe du panneau Forme
   Sculpting/SculptController.cs     la brosse : pointeur, aperçu, gestes
+  Sculpting/MeshImport.cs           OBJ, STL, PLY, OFF via HelixToolkit
   StudioWindow / SheetWindow        rendu studio et planche
   Rendering/                        maillage studio, palette, bloom
 ```

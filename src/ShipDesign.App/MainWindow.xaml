@@ -435,6 +435,58 @@
                         <Button Content="TOUT EFFACER" Style="{StaticResource SecondaryButtonStyle}"
                                 Command="{Binding ClearSculptCommand}" FontSize="9.5" Padding="0,6"
                                 ToolTip="Effacer toute la sculpture, en une seule étape annulable" />
+
+                        <!-- L'import vit ici plutôt que dans un panneau : c'est de la géométrie
+                             posée à la main, la même famille que la brosse. Il entre en revanche
+                             bien plus tôt dans la chaîne — avant les passes de surface — pour être
+                             bardé et éclairé comme le reste au lieu d'être collé par-dessus. -->
+                        <Border Height="1" Background="{StaticResource LineCyanDimBrush}" Margin="0,10" />
+
+                        <Button Content="IMPORTER UN MAILLAGE" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding ImportMeshCommand}" FontSize="9.5" Padding="0,6"
+                                ToolTip="glTF, OBJ, STL, PLY ou OFF. Le maillage est voxelisé, rempli si sa surface est fermée, et posé sur le pont à la station demandée." />
+
+                        <StackPanel Visibility="{Binding HasImportSource, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Margin="0,8,0,0">
+                            <TextBlock Text="{Binding ImportedName}" Style="{StaticResource FieldLabelStyle}"
+                                       TextTrimming="CharacterEllipsis" Margin="0,0,0,6" />
+
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="Taille" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                           Text="{Binding ImportedScale, StringFormat='{}{0:P0}'}" />
+                            </Grid>
+                            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.03" Maximum="1.5"
+                                    Value="{Binding ImportedScale}" Margin="0,0,0,8"
+                                    ToolTip="Le plus grand côté de la pièce, rapporté à la longueur du vaisseau." />
+
+                            <Grid Margin="0,0,0,3">
+                                <TextBlock Text="Station" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                           Text="{Binding ImportedStation, StringFormat='{}{0:P0}'}" />
+                            </Grid>
+                            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0" Maximum="1"
+                                    Value="{Binding ImportedStation}" Margin="0,0,0,8"
+                                    ToolTip="Où la pièce se pose, 0 à la proue et 1 à la poupe. Elle repose sur la surface qu'elle trouve." />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                                        ToolTip="À cocher si le modèle a été construit avec Z vers le haut : il arrive sinon couché sur le flanc.">
+                                <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding ImportedUpright}"
+                                          Margin="0,0,8,0" />
+                                <TextBlock Text="Source Z-haut" FontSize="10.5" Foreground="{StaticResource TextDimBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Grid Margin="0,0,0,0"
+                              Visibility="{Binding HasImport, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="IMPORT" Style="{StaticResource HudLabelStyle}" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding ImportedCount}" Style="{StaticResource HudValueStyle}" />
+                        </Grid>
+                        <Button Content="RETIRER L'IMPORT" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding ClearImportCommand}" FontSize="9.5" Padding="0,6" Margin="0,6,0,0"
+                                Visibility="{Binding HasImport, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                ToolTip="Retire la géométrie importée, en une étape annulable" />
                     </StackPanel>
                 </Border>
 
