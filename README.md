@@ -56,6 +56,8 @@ Huit groupes, huit points d'ancrage : **Forme** (proue), **Dimensions** (maître
 
 Quelques comportements voulus :
 
+- Les épingles **disparaissent** quand le vaisseau vient d'un fichier plutôt que des paramètres :
+  elles montrent où un groupe de réglages s'accroche, et il n'y a plus de réglages à accrocher.
 - Le panneau est placé **une seule fois** à l'ouverture puis figé. Ses réglages déplacent la pièce à
   laquelle il est accroché ; un panneau qui suivrait son ancre glisserait sous le curseur en plein
   geste.
@@ -409,6 +411,34 @@ source est chargée.
 Une seule rotation est offerte, **Source Z-haut**, parce que c'est la seule qui arrive vraiment :
 glTF dit Y en haut et assez d'exportateurs en décident autrement. Au-delà, l'orientation est un
 problème de modeleur.
+
+### Un vaisseau entier plutôt qu'une pièce
+
+**IMPORTER**, dans la barre du haut, ne pose rien sur le vaisseau : il **remplace** le vaisseau. Rien
+n'est engendré, aucune structure n'est assise, aucune passe de surface ne tourne — le maillage *est*
+le vaisseau. Il est à côté d'**OUVRIR** et pas dans le panneau de sculpture parce que c'est le même
+genre d'acte : ça décide de quel vaisseau on parle.
+
+Le prix est assumé : **tous les réglages de forme cessent de vouloir dire quoi que ce soit**. Le
+curseur de longueur bouge encore et ne bouge plus rien — vérifié, doubler la longueur laisse le
+maillage au triangle près. Un bandeau le dit, à l'endroit où le vaisseau se trouve, parce que la
+moitié de l'interface vient de s'arrêter en silence.
+
+**Les épingles disparaissent.** Elles désignent l'endroit où un groupe de réglages s'accroche, et un
+vaisseau venu d'un fichier n'a aucun réglage à accrocher ; les pointer sur l'origine serait pire que
+de ne rien montrer. Mesuré : six épingles avant l'import, zéro pendant, six de nouveau au retour.
+
+La **livrée continue de s'appliquer**, elle, parce que la couleur se décide au maillage et non à la
+construction. C'est le seul étage du générateur qui survit à l'import, et ce n'est pas un hasard :
+c'est le seul qui ne suppose rien sur la façon dont la grille a été obtenue.
+
+Un curseur de **définition** décide des voxels sur le plus grand côté. Il part à 96, la longueur du
+chasseur par défaut, et le nombre monte au **cube** : la même forme pleine à 110 mesurait 1,37 M de
+voxels. Au-delà d'environ 900 k, l'application le dit plutôt que de laisser attendre sans explication.
+
+**REVENIR AU GÉNÉRATEUR** rend la main aux paramètres, et choisir une silhouette fait la même chose
+— « construis-moi ce vaisseau » et « le vaisseau est ce fichier » ne peuvent pas être vrais en même
+temps.
 
 ### La sculpture suit le vaisseau
 

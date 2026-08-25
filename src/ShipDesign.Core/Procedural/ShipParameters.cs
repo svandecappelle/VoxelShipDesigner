@@ -426,6 +426,25 @@ public sealed class ShipParameters
     /// </summary>
     public ShipEditLayer? Imported { get; set; }
 
+    /// <summary>
+    /// A whole ship voxelised out of a mesh, standing in place of the generator rather than being
+    /// added to it. Null, and the ship is grown as it always was.
+    ///
+    /// The other import lays a part into a generated hull; this one says there is no generated hull.
+    /// Nothing is grown, no structure is seated, no surface pass runs -- the mesh *is* the ship, and
+    /// every parameter that describes a shape stops meaning anything, which is the honest cost of
+    /// bringing your own. The livery still applies, because colour is decided when the grid is
+    /// meshed and not while it is built.
+    ///
+    /// The anchors go with the rest: they are derived from the layout and the envelopes, and an
+    /// imported hull has neither. The interface stops drawing them rather than pointing them at
+    /// nothing.
+    /// </summary>
+    public ShipEditLayer? ImportedHull { get; set; }
+
+    /// <summary>Whether the ship comes from a file rather than from the parameters.</summary>
+    public bool IsImportedHull => ImportedHull is { IsEmpty: false };
+
     public ShipColor HullColor { get; set; } = ShipColor.HullDefault;
     public ShipColor AccentColor { get; set; } = ShipColor.AccentDefault;
     public ShipColor EngineGlowColor { get; set; } = ShipColor.EngineGlowDefault;

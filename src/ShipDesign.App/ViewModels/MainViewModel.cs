@@ -473,12 +473,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// and the answer would have to be "whichever was touched last", which is a history, so it would
     /// end up back here anyway.
     /// </summary>
-    private readonly record struct Sculpt(ShipEditLayer? Edits, ShipEditLayer? Imported);
+    private readonly record struct Sculpt(ShipEditLayer? Edits, ShipEditLayer? Imported, ShipEditLayer? Hull);
 
     private readonly Stack<Sculpt> _undo = new();
     private readonly Stack<Sculpt> _redo = new();
 
-    private Sculpt Current => new(_parameters.Edits, _parameters.Imported);
+    private Sculpt Current => new(_parameters.Edits, _parameters.Imported, _parameters.ImportedHull);
 
     /// <summary>Depth of the stack. Bounded because a layer is a whole dictionary: fifty strokes on
     /// a large sculpt is memory worth keeping, five thousand is not.</summary>
@@ -584,6 +584,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _parameters.Edits = sculpt.Edits;
         _parameters.Imported = sculpt.Imported;
+        _parameters.ImportedHull = sculpt.Hull;
     }
 
     private void AfterUndoRedo()
@@ -594,6 +595,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SculptMirror));
         OnPropertyChanged(nameof(HasImport));
         OnPropertyChanged(nameof(ImportedCount));
+        OnPropertyChanged(nameof(IsImportedHull));
+        OnPropertyChanged(nameof(IsProceduralHull));
+        OnPropertyChanged(nameof(ImportedHullVoxels));
         StatusText = SculptCount == 0 && !HasImport
             ? "Sculpture vide."
             : $"Sculpture : {SculptCount} voxels, import {ImportedCount} voxels.";
@@ -619,7 +623,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// </summary>
     private void ForgetSculpt(string what)
     {
-        if ((_parameters.Edits is null || _parameters.Edits.IsEmpty) && !HasImport) return;
+        if ((_parameters.Edits is null || _parameters.Edits.IsEmpty) && !HasImport && !IsImportedHull) return;
 
         RecordForUndo();
         _parameters.Edits = null;
@@ -629,11 +633,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
         _parameters.Imported = null;
         _importedSource = null;
         _importedName = "";
+
+        // And an imported hull most of all: "build me this ship" and "the ship is this file" cannot
+        // both be true, so choosing a silhouette is also how you get the generator back.
+        _parameters.ImportedHull = null;
+        _importedHullSource = null;
+        _importedHullName = "";
+
         OnPropertyChanged(nameof(HasImport));
         OnPropertyChanged(nameof(HasImportSource));
         OnPropertyChanged(nameof(ImportedCount));
-        StatusText = $"{what} — la sculpture précédente a été retirée, Ctrl+Z la rend.";
         OnPropertyChanged(nameof(SculptCount));
+        AfterHullSourceChanged();
+
+        StatusText = $"{what} — la sculpture précédente a été retirée, Ctrl+Z la rend.";
     }
 
     /// <summary>Throws the sculpt away, in one undoable step.</summary>
@@ -648,6 +661,160 @@ public sealed class MainViewModel : INotifyPropertyChanged
         StatusText = "Sculpture effacée. Ctrl+Z la rend.";
         RebuildSculpt();
     }
+
+    // ---- A ship out of a file ----------------------------------------------------------------
+
+    private IReadOnlyList<MeshVoxeliser.Triangle>? _importedHullSource;
+    private string _importedHullName = "";
+    /// <summary>Voxels along the longest side, to start with. Ninety-six because the default
+    /// procedural fighter is ninety-three long, so an import lands at the resolution the rest of the
+    /// application already works at -- and because the number rises as a cube: a solid shape at 110
+    /// measured 1.37 million voxels, which is a ship nobody can orbit.</summary>
+    private int _importedHullDetail = 96;
+    private bool _importedHullUpright;
+
+    /// <summary>Where an import stops being comfortable to orbit. Measured against the same ceiling
+    /// the procedural budget was set from: past about a million voxels the viewport stops being able
+    /// to turn the ship smoothly.</summary>
+    private const int HeavyImport = 900_000;
+
+    /// <summary>Whether the ship on screen came out of a file rather than out of the parameters.
+    /// The anchored pins follow this: they describe where a family of settings attaches, and an
+    /// imported hull has no settings to attach.</summary>
+    public bool IsImportedHull => _parameters.IsImportedHull;
+
+    public string ImportedHullName => _importedHullName;
+
+    public int ImportedHullVoxels => _parameters.ImportedHull?.Count ?? 0;
+
+    /// <summary>Whether the size and orientation controls can still act. The voxels outlive the
+    /// source, but they cannot be rasterised again without it.</summary>
+    public bool HasImportedHullSource => _importedHullSource is { Count: > 0 };
+
+    /// <summary>
+    /// Voxels along the ship's longest side.
+    ///
+    /// The one number that decides everything about an imported ship: too few and a modelled hull
+    /// comes back as a lump, too many and the viewport has a million voxels to orbit. Its ceiling is
+    /// the voxeliser's, which is a bound on the dense array the fill allocates rather than a matter
+    /// of taste.
+    /// </summary>
+    public int ImportedHullDetail
+    {
+        get => _importedHullDetail;
+        set
+        {
+            _importedHullDetail = Math.Clamp(value, 24, MeshVoxeliser.MaxSide);
+            OnPropertyChanged();
+            RevoxeliseHull();
+        }
+    }
+
+    public bool ImportedHullUpright
+    {
+        get => _importedHullUpright;
+        set { _importedHullUpright = value; OnPropertyChanged(); RevoxeliseHull(); }
+    }
+
+    private void ImportHull()
+    {
+        var dialog = new OpenFileDialog { Filter = MeshImport.DialogFilter };
+        if (dialog.ShowDialog() != true) return;
+
+        try
+        {
+            var triangles = MeshImport.Read(dialog.FileName);
+            if (triangles.Count == 0)
+            {
+                StatusText = "Ce fichier ne contient aucun triangle.";
+                return;
+            }
+
+            _importedHullSource = triangles;
+            _importedHullName = System.IO.Path.GetFileName(dialog.FileName);
+
+            OnPropertyChanged(nameof(ImportedHullName));
+            OnPropertyChanged(nameof(HasImportedHullSource));
+
+            RevoxeliseHull(triangles.Count);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Import impossible : {ex.Message}";
+        }
+    }
+
+    private void RevoxeliseHull(int? triangleCount = null)
+    {
+        if (_importedHullSource is not { Count: > 0 } source) return;
+
+        var oriented = _importedHullUpright ? MeshFile.ZUpToYUp(source) : source;
+
+        var stopwatch = Stopwatch.StartNew();
+        var result = MeshVoxeliser.Voxelise(oriented, _importedHullDetail);
+        stopwatch.Stop();
+
+        if (result.IsEmpty)
+        {
+            StatusText = "Le maillage importé est vide.";
+            return;
+        }
+
+        // Centred on the origin in the two axes the ship is symmetric about, and sitting from zero
+        // along its length, so an imported hull occupies the same region a grown one does. The
+        // viewport frames whatever it is given, but the grid lines and the studio's floor do not
+        // move, and a ship built a hundred voxels off to one side reads as a mistake.
+        var cells = new List<ShipEdit>(result.Cells.Count);
+        foreach (var (x, y, z) in result.Cells)
+            cells.Add(new ShipEdit(x - result.Width / 2, y - result.Height / 2, z, VoxelMaterial.Hull));
+
+        _parameters.ImportedHull = new ShipEditLayer(cells, mirror: false);
+
+        var solidity = result.Solid ? "plein" : "creux (maillage non étanche)";
+
+        // The count rises as the cube of the resolution, and a solid shape at the top of the slider
+        // is millions of voxels. Said out loud, because the slider that caused it gives no hint of
+        // that curve and the wait that follows is otherwise unexplained.
+        var heavy = cells.Count > HeavyImport
+            ? $" Définition élevée : {cells.Count / 1000:N0}k voxels, la vue va ralentir."
+            : "";
+
+        StatusText = triangleCount is { } count
+            ? $"Vaisseau « {_importedHullName} » importé : {count:N0} triangles → {cells.Count:N0} voxels " +
+              $"en {stopwatch.ElapsedMilliseconds} ms, {result.Length}×{result.Width}×{result.Height}, {solidity}. " +
+              "Les réglages de forme ne s'appliquent plus." + heavy
+            : $"« {_importedHullName} » : {cells.Count:N0} voxels, " +
+              $"{result.Length}×{result.Width}×{result.Height}.{heavy}";
+
+        AfterHullSourceChanged();
+    }
+
+    /// <summary>Puts the generator back in charge.</summary>
+    private void ReturnToGenerator()
+    {
+        if (!IsImportedHull) return;
+
+        _parameters.ImportedHull = null;
+        _importedHullSource = null;
+        _importedHullName = "";
+
+        StatusText = "Retour au vaisseau paramétrique.";
+        AfterHullSourceChanged();
+    }
+
+    private void AfterHullSourceChanged()
+    {
+        OnPropertyChanged(nameof(IsImportedHull));
+        OnPropertyChanged(nameof(IsProceduralHull));
+        OnPropertyChanged(nameof(ImportedHullVoxels));
+        OnPropertyChanged(nameof(HasImportedHullSource));
+        OnPropertyChanged(nameof(ImportedHullName));
+        Rebuild();
+    }
+
+    /// <summary>The other side of <see cref="IsImportedHull"/>, for the panels that only mean
+    /// something while the generator is the one building.</summary>
+    public bool IsProceduralHull => !_parameters.IsImportedHull;
 
     // ---- Imported geometry -------------------------------------------------------------------
 
@@ -917,6 +1084,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand CleanSculptCommand { get; }
     public ICommand ImportMeshCommand { get; }
     public ICommand ClearImportCommand { get; }
+    public ICommand ImportHullCommand { get; }
+    public ICommand ReturnToGeneratorCommand { get; }
 
     public MainViewModel()
     {
@@ -943,6 +1112,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         CleanSculptCommand = new RelayCommand(_ => CleanSculpt(), _ => BuriedCount > 0);
         ImportMeshCommand = new RelayCommand(_ => ImportMesh());
         ClearImportCommand = new RelayCommand(_ => ClearImport(), _ => HasImport);
+        ImportHullCommand = new RelayCommand(_ => ImportHull());
+        ReturnToGeneratorCommand = new RelayCommand(_ => ReturnToGenerator(), _ => IsImportedHull);
         SaveDesignCommand = new RelayCommand(_ => SaveDesign());
         OpenDesignCommand = new RelayCommand(_ => OpenDesign());
 
@@ -1278,8 +1449,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 // more expensive than any one slider suggests. Refused rather than silently clamped:
                 // a slider that moves while the ship ignores it is worse than being told why nothing
                 // happened, and the previous ship stays on screen meanwhile.
+                // The budget is a product of length, beam and depth, none of which describes an
+                // imported hull. What bounds that one is the voxeliser's own ceiling on the side it
+                // will rasterise into.
                 var box = VoxelShipGrower.BoundingBoxFor(snapshot);
-                if (box.Voxels > MaxBoundingVoxels)
+                if (!snapshot.IsImportedHull && box.Voxels > MaxBoundingVoxels)
                 {
                     // Names the dimension actually responsible. "Reduce the length or the beam" was
                     // useless advice on a disc planform, whose width *is* its length.
@@ -1298,7 +1472,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
                     continue;
                 }
 
-                StatusText = $"Génération en cours — encombrement {box.Voxels / 1000:N0}k voxels…";
+                if (!snapshot.IsImportedHull)
+                    StatusText = $"Génération en cours — encombrement {box.Voxels / 1000:N0}k voxels…";
 
                 // Read before the await and cleared with it, so a parameter change landing while a
                 // build is in flight cannot have its regrow swallowed by the sculpt path.
@@ -1323,7 +1498,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
                     // Assigned in the same block as the visual, never separately: markers describing
                     // a different ship from the one on screen would be worse than no markers.
-                    Anchors = built.Anchors;
+                    // Null for an imported hull, which is what makes the pins disappear rather than
+                    // point at the origin. They describe where a family of settings attaches, and a
+                    // ship out of a file has no settings to attach.
+                    Anchors = snapshot.IsImportedHull ? null : built.Anchors;
                     ShipModel = built.Visual;
                     Designation = built.Designation;
                     MassClass = built.MassClass;

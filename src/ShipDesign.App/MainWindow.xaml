@@ -88,6 +88,14 @@
                             Margin="0,0,8,0"
                             ToolTip="Ouvre un design enregistré (.ship.json) et remplace les réglages actuels" />
 
+                    <!-- Beside OUVRIR rather than in the sculpt panel: this one does not add
+                         anything to a ship, it *is* the ship. Same kind of act as opening a design,
+                         and the same place to look for it. -->
+                    <Button Content="IMPORTER" Style="{StaticResource SecondaryButtonStyle}"
+                            Command="{Binding ImportHullCommand}" FontSize="10.5" Padding="12,7"
+                            Margin="0,0,8,0"
+                            ToolTip="Remplace le vaisseau par un maillage voxelisé (glTF, OBJ, STL, PLY, OFF). Les réglages de forme cessent alors de s'appliquer, et les épingles disparaissent : elles désignent l'endroit où un groupe de réglages s'accroche, et un vaisseau venu d'un fichier n'en a aucun." />
+
                     <Button Content="ENREGISTRER" Style="{StaticResource SecondaryButtonStyle}"
                             Command="{Binding SaveDesignCommand}" FontSize="10.5" Padding="12,7"
                             Margin="0,0,14,0"
@@ -335,6 +343,55 @@
                         <Button Content="EXPORTER .GLB" Style="{StaticResource PrimaryButtonStyle}"
                                 Command="{Binding ExportCommand}" FontSize="11.5" Padding="14,8" Margin="8,0,0,0"
                                 ToolTip="Le fichier .glb s'importe directement dans Unity : glissez-le dans votre dossier Assets" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Said plainly and where the ship is, because half the interface has quietly
+                     stopped doing anything: every shape slider still moves and no longer moves the
+                     ship. The way back is on the same panel, since nothing else offers one. -->
+                <Border Style="{StaticResource HudPanelStyle}" Padding="12,10"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,60,0,0"
+                        BorderBrush="{StaticResource AccentAmberBrush}"
+                        Visibility="{Binding IsImportedHull, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel MinWidth="300">
+                        <TextBlock Text="VAISSEAU IMPORTÉ" FontFamily="{StaticResource DisplayFont}" FontSize="11"
+                                   FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding ImportedHullName}" FontSize="10" HorizontalAlignment="Center"
+                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,3,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="Les réglages de forme ne s'appliquent plus. La livrée, si."
+                                   FontSize="9.5" HorizontalAlignment="Center"
+                                   Foreground="{StaticResource TextDimBrush}" Margin="0,4,0,0" />
+
+                        <Grid Margin="0,9,0,3"
+                              Visibility="{Binding HasImportedHullSource, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="Définition" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                            <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                       Text="{Binding ImportedHullDetail, StringFormat='{}{0} vx'}" />
+                        </Grid>
+                        <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="24" Maximum="256"
+                                Value="{Binding ImportedHullDetail}" TickFrequency="1" IsSnapToTickEnabled="True"
+                                Visibility="{Binding HasImportedHullSource, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                ToolTip="Voxels sur le plus grand côté. Trop peu et une coque modélisée revient en motte ; trop et la vue a un million de voxels à faire tourner." />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" HorizontalAlignment="Center"
+                                    Visibility="{Binding HasImportedHullSource, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    ToolTip="À cocher si le modèle a été construit avec Z vers le haut.">
+                            <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding ImportedHullUpright}"
+                                      Margin="0,0,8,0" />
+                            <TextBlock Text="Source Z-haut" FontSize="10.5" Foreground="{StaticResource TextDimBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <Grid Margin="0,9,0,8">
+                            <TextBlock Text="VOXELS" Style="{StaticResource HudLabelStyle}" HorizontalAlignment="Left" />
+                            <TextBlock Text="{Binding ImportedHullVoxels}" Style="{StaticResource HudValueStyle}" />
+                        </Grid>
+
+                        <Button Content="REVENIR AU GÉNÉRATEUR" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding ReturnToGeneratorCommand}" FontSize="9.5" Padding="0,6"
+                                ToolTip="Rend la main aux paramètres. Choisir une silhouette fait la même chose." />
                     </StackPanel>
                 </Border>
 

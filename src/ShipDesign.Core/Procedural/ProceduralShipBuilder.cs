@@ -52,9 +52,32 @@ public static class ProceduralShipBuilder
     /// </summary>
     public static VoxelGrid GrowHull(ShipParameters p, out ShipAnchors anchors)
     {
+        if (p.IsImportedHull)
+        {
+            // Nothing is grown and nothing is seated: the mesh is the ship. The anchors come back
+            // at the origin because there is nothing for them to describe -- they are derived from
+            // the layout and the envelopes, and an imported hull has neither. Callers that draw
+            // them are expected to notice IsImportedHull and stop, which is more honest than
+            // inventing eight points on a bounding box and pretending they mean something.
+            anchors = Origin;
+            return LayerToGrid(p.ImportedHull!);
+        }
+
         var result = VoxelShipGrower.Grow(p, HullClassPreset.All[p.HullClass]);
         anchors = result.Anchors;
         return result.Grid;
+    }
+
+    /// <summary>Anchors that describe nothing, for a ship the generator did not build.</summary>
+    private static readonly ShipAnchors Origin = new(
+        new ShipAnchor(0, 0, 0), new ShipAnchor(0, 0, 0), new ShipAnchor(0, 0, 0), new ShipAnchor(0, 0, 0),
+        new ShipAnchor(0, 0, 0), new ShipAnchor(0, 0, 0), new ShipAnchor(0, 0, 0), new ShipAnchor(0, 0, 0));
+
+    private static VoxelGrid LayerToGrid(ShipEditLayer layer)
+    {
+        var grid = new VoxelGrid();
+        layer.ApplyTo(grid);
+        return grid;
     }
 
     /// <summary>
