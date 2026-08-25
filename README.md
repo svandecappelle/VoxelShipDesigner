@@ -328,6 +328,35 @@ tirer à pile ou face. La grille, elle, sait encore. Le trajet est le classique 
 d'abord à la boîte du vaisseau — ce qui le rend à la fois exact et à peu près gratuit : 20 000 rayons
 en 3 ms.
 
+### La sculpture suit le vaisseau
+
+Tous les autres réglages sont des proportions : ils s'adaptent quand le vaisseau change de taille.
+Une retouche, elle, est un voxel à une coordonnée absolue — allongez la coque et l'antenne posée sur
+la proue reste suspendue dans le vide devant elle.
+
+Le calque retient donc **où étaient les huit ancres** au moment où ses coordonnées étaient justes,
+et chaque retouche est relue par rapport à celle dont elle est la plus proche. Bouger la longueur
+déplace l'ancre de poupe ; la retouche posée là-bas se déplace d'autant.
+
+Une seule ancre par retouche, pas une moyenne : un détail appartient à une pièce. Une antenne sur la
+passerelle doit suivre la passerelle quand le curseur de tourelle la recule, et pas parcourir une
+fraction pondérée du chemin pour finir sur la coque entre les deux.
+
+Mesuré sur un chasseur étiré de 14 à 26 : l'ancre de poupe recule de 80 voxels, le hublot posé
+dessus recule de 80 voxels, le mât de proue reste sur la proue, et rien ne reste à l'ancienne place.
+
+Ce n'est pas parfait et ne peut pas l'être : une coque qui s'épaissit finit par recouvrir ce qui
+était posé dessus. Ces voxels-là sont **signalés en rouge** pendant la sculpture et comptés dans le
+panneau — un voxel dont les six voisins sont pleins est à l'intérieur du vaisseau, où rien ne peut le
+voir, et **RETIRER LES ENFOUIES** les enlève d'un coup annulable. C'est le seul reste que l'on puisse
+nommer sans deviner l'intention : une retouche restée à l'écart de la coque est peut-être une erreur
+et peut-être un mât — le calque existe en partie pour qu'un mât soit possible — alors qu'un voxel que
+personne ne peut regarder n'est ni l'un ni l'autre.
+
+Un calque écrit avant que l'ancrage existe, ou rédigé à la main sans ancres, est **pris à la
+lettre** : c'est ce qu'il voulait dire quand il a été écrit. Les huit ancres ou aucune, jamais un
+sous-ensemble — une sculpture qui suivrait à moitié serait plus déroutante qu'une qui ne suit pas.
+
 Enfin, **la coque n'est pas régénérée entre deux coups de brosse**. La sculpture change ce qui est
 posé par-dessus, jamais la coque, donc celle-ci est gardée en cache : un coup de brosse coûte le
 maillage seul. Mesuré, croissance contre maillage : 81 ms contre 122 sur un chasseur, 792 contre
@@ -490,12 +519,20 @@ le fichier reste quelques kilo-octets de réglages.
 ```json
 "Edits": {
   "Mirror": true,
+  "Reference": {
+    "Bow": "0,0,1", "HullMid": "13,0,47", "Wing": "53,0,77", "Engine": "0,0,92",
+    "Cockpit": "0,7,26", "Tower": "0,13,36", "Nacelle": "27,-6,52", "Surface": "5,12,67"
+  },
   "Voxels": {
     "Hull": ["0,21..32,40", "12,4,30..46"],
     "Removed": ["5,9,12..14"]
   }
 }
 ```
+
+`Reference` est la position des huit ancres au moment où les coordonnées ci-dessous étaient justes ;
+c'est ce qui permet à la sculpture de suivre le vaisseau quand un curseur bouge. Sans elle, les
+coordonnées sont prises à la lettre.
 
 Une entrée est `x,y,z`, avec une plage `..` sur **une** des trois coordonnées : un mât, un longeron
 et une rangée de hublots sont le même geste selon des axes différents, et chacun tient sur une

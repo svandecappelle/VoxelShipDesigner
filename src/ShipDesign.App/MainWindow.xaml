@@ -391,9 +391,19 @@
                                        VerticalAlignment="Center" />
                         </StackPanel>
 
-                        <Grid Margin="0,0,0,8">
+                        <Grid Margin="0,0,0,3">
                             <TextBlock Text="RETOUCHES" Style="{StaticResource HudLabelStyle}" HorizontalAlignment="Left" />
                             <TextBlock Text="{Binding SculptCount}" Style="{StaticResource HudValueStyle}" />
+                        </Grid>
+
+                        <!-- Only when there are some. A permanent "ENFOUIES 0" would be a warning
+                             light that is on all the time and therefore says nothing. -->
+                        <Grid Margin="0,0,0,8"
+                              Visibility="{Binding BuriedCount, Converter={StaticResource CountToVisibilityConverter}}">
+                            <TextBlock Text="ENFOUIES" Style="{StaticResource HudLabelStyle}" HorizontalAlignment="Left"
+                                       Foreground="{StaticResource AccentAmberBrush}" />
+                            <TextBlock Text="{Binding BuriedCount}" Style="{StaticResource HudValueStyle}"
+                                       Foreground="{StaticResource AccentAmberBrush}" />
                         </Grid>
 
                         <!-- Words rather than arrow glyphs: the mono face the application is set
@@ -410,6 +420,10 @@
                                     Command="{Binding RedoCommand}" FontSize="9.5" Padding="0,6" Margin="3,0,0,0"
                                     ToolTip="Rétablir (Ctrl+Y)" />
                         </Grid>
+                        <Button Content="RETIRER LES ENFOUIES" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding CleanSculptCommand}" FontSize="9.5" Padding="0,6" Margin="0,0,0,4"
+                                Visibility="{Binding BuriedCount, Converter={StaticResource CountToVisibilityConverter}}"
+                                ToolTip="Retire les voxels que la coque a recouverts depuis qu'ils ont été posés : ils sont à l'intérieur du vaisseau et rien ne peut les voir. En une seule étape annulable." />
                         <Button Content="TOUT EFFACER" Style="{StaticResource SecondaryButtonStyle}"
                                 Command="{Binding ClearSculptCommand}" FontSize="9.5" Padding="0,6"
                                 ToolTip="Effacer toute la sculpture, en une seule étape annulable" />

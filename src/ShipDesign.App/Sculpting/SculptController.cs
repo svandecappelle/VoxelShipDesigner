@@ -85,7 +85,8 @@ public sealed class SculptController
 
         // The rebuilt ship now contains the stroke, so the boxes standing in for it have to go --
         // otherwise every committed stroke leaves a slightly larger ghost of itself behind.
-        if (e.PropertyName == nameof(MainViewModel.ShipModel) && !_dragging)
+        if ((e.PropertyName == nameof(MainViewModel.ShipModel)
+             || e.PropertyName == nameof(MainViewModel.Buried)) && !_dragging)
         {
             _stroke.Clear();
             Redraw();
@@ -291,6 +292,21 @@ public sealed class SculptController
 
         foreach (var (colour, cells) in byColour)
             _overlay.Children.Add(new ModelVisual3D { Content = Cubes(cells, scale, colour) });
+
+        // Voxels the hull has grown over since they were drawn. Marked while the brush is live and
+        // nowhere else: they are inside the ship, so the marker is the only way to know they are
+        // there, and it would be a strange thing to show someone who is not sculpting.
+        var lost = _model.Buried;
+        if (lost.Count > 0)
+        {
+            var marker = new List<(int, int, int)>(lost.Count);
+            foreach (var (x, y, z) in lost) marker.Add((x, y, z));
+
+            _overlay.Children.Add(new ModelVisual3D
+            {
+                Content = Cubes(marker, scale, Color.FromArgb(0xB0, 0xE0, 0x4C, 0x3B)),
+            });
+        }
 
         if (_hover is not { } hit || _dragging) return;
 

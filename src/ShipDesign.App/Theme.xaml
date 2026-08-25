@@ -7,6 +7,7 @@
     <conv:HullShapeIconConverter x:Key="HullShapeIconConverter" />
     <conv:HullArrangementIconConverter x:Key="HullArrangementIconConverter" />
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    <conv:CountToVisibilityConverter x:Key="CountToVisibilityConverter" />
 
     <!-- Palette, matching vessel-forge.html -->
     <SolidColorBrush x:Key="BgDeepBrush" Color="#081826" />

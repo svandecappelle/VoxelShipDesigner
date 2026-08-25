@@ -37,8 +37,11 @@ public static class ProceduralShipBuilder
     /// <summary>The same grid, together with the points the parameter groups attach to. An
     /// overload rather than a signature change: most callers only want the voxels, and threading an
     /// unused <c>out</c> through all of them would be noise.</summary>
-    public static VoxelGrid BuildVoxels(ShipParameters p, out ShipAnchors anchors) =>
-        Sculpted(p, GrowHull(p, out anchors));
+    public static VoxelGrid BuildVoxels(ShipParameters p, out ShipAnchors anchors)
+    {
+        var hull = GrowHull(p, out anchors);
+        return Sculpted(p, hull, anchors);
+    }
 
     /// <summary>
     /// The ship as the generator makes it, before any hand edits.
@@ -67,12 +70,15 @@ public static class ProceduralShipBuilder
     /// there is nothing to lay over it. The editor's cached hull would otherwise accumulate every
     /// stroke ever made, on top of the layer that already describes them.
     /// </summary>
-    public static VoxelGrid Sculpted(ShipParameters p, VoxelGrid grown)
+    /// <param name="anchors">Where this ship's anchors are, so the layer can put each edit where its
+    /// part has moved to. Without them the coordinates are taken literally, which is right for a
+    /// layer that never recorded any.</param>
+    public static VoxelGrid Sculpted(ShipParameters p, VoxelGrid grown, ShipAnchors? anchors = null)
     {
         if (p.Edits is null || p.Edits.IsEmpty) return grown;
 
         var sculpted = grown.Copy();
-        p.Edits.ApplyTo(sculpted);
+        p.Edits.ApplyTo(sculpted, anchors);
         return sculpted;
     }
 

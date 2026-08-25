@@ -183,6 +183,10 @@ public sealed class ShipEditLayerJsonConverter : JsonConverter<ShipEditLayer>
         var mirror = !(element.TryGetProperty(nameof(ShipEditLayer.Mirror), out var flag)
                        && flag.ValueKind == JsonValueKind.False);
 
+        var reference = element.TryGetProperty(nameof(ShipEditLayer.Reference), out var anchors)
+            ? ReadAnchors(anchors)
+            : null;
+
         var edits = new List<ShipEdit>();
 
         if (element.TryGetProperty(VoxelsKey, out var voxels) && voxels.ValueKind != JsonValueKind.Object)
@@ -193,7 +197,9 @@ public sealed class ShipEditLayerJsonConverter : JsonConverter<ShipEditLayer>
         // A layer that came back empty but unmirrored is still a layer: someone turned the mirror
         // off and then undid everything, and reading that as "no layer at all" would quietly turn
         // the mirror back on under their next stroke.
-        return edits.Count == 0 && mirror ? null : new ShipEditLayer(edits, mirror);
+        return edits.Count == 0 && mirror && reference is null
+            ? null
+            : new ShipEditLayer(edits, mirror, reference);
     }
 
     private void ReadGroups(JsonElement voxels, List<ShipEdit> edits)
@@ -239,6 +245,56 @@ public sealed class ShipEditLayerJsonConverter : JsonConverter<ShipEditLayer>
                     _warnings.Add($"Calque d'édition : {reason}");
             }
         }
+    }
+
+    /// <summary>
+    /// The anchors the coordinates were written against, if the file names all eight.
+    ///
+    /// All of them or none: a partial set would leave some edits anchored and others not, which is
+    /// a sculpt that half follows the ship -- worse to look at than one that does not follow it at
+    /// all, and much harder to explain.
+    /// </summary>
+    private ShipAnchors? ReadAnchors(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            _warnings.Add($"Calque d'édition : ancrage illisible ({element.ValueKind}), " +
+                          "les retouches sont prises à la lettre.");
+            return null;
+        }
+
+        var points = new ShipAnchor[ShipAnchors.Count];
+
+        for (var i = 0; i < ShipAnchors.Count; i++)
+        {
+            if (!element.TryGetProperty(ShipAnchors.Names[i], out var value) ||
+                value.ValueKind != JsonValueKind.String ||
+                !TryReadPoint(value.GetString(), out points[i]))
+            {
+                _warnings.Add($"Calque d'édition : ancre « {ShipAnchors.Names[i]} » absente ou illisible, " +
+                              "les retouches sont prises à la lettre.");
+                return null;
+            }
+        }
+
+        return new ShipAnchors(points[0], points[1], points[2], points[3],
+                               points[4], points[5], points[6], points[7]);
+    }
+
+    private static bool TryReadPoint(string? text, out ShipAnchor point)
+    {
+        point = default;
+
+        var fields = (text ?? "").Split(',');
+        if (fields.Length != 3) return false;
+
+        if (!int.TryParse(fields[0].Trim(), out var x) ||
+            !int.TryParse(fields[1].Trim(), out var y) ||
+            !int.TryParse(fields[2].Trim(), out var z))
+            return false;
+
+        point = new ShipAnchor(x, y, z);
+        return true;
     }
 
     /// <summary>Parses <c>x,y,z</c> with a <c>..</c> range on at most one of the three, and appends
@@ -321,6 +377,15 @@ public sealed class ShipEditLayerJsonConverter : JsonConverter<ShipEditLayer>
     {
         writer.WriteStartObject();
         writer.WriteBoolean(nameof(ShipEditLayer.Mirror), value.Mirror);
+
+        if (value.Reference is { } reference)
+        {
+            writer.WriteStartObject(nameof(ShipEditLayer.Reference));
+            for (var i = 0; i < ShipAnchors.Count; i++)
+                writer.WriteString(ShipAnchors.Names[i], $"{reference[i].X},{reference[i].Y},{reference[i].Z}");
+            writer.WriteEndObject();
+        }
+
         writer.WriteStartObject(VoxelsKey);
 
         // Cleared voxels last, materials in name order ahead of them: the file is read top to

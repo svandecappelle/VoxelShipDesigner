@@ -33,9 +33,10 @@ public sealed class ShipEditLayer
 
     private readonly Dictionary<(int X, int Y, int Z), VoxelMaterial?> _edits;
 
-    public ShipEditLayer(IEnumerable<ShipEdit> edits, bool mirror)
+    public ShipEditLayer(IEnumerable<ShipEdit> edits, bool mirror, ShipAnchors? reference = null)
     {
         Mirror = mirror;
+        Reference = reference;
         _edits = new Dictionary<(int, int, int), VoxelMaterial?>();
 
         foreach (var edit in edits)
@@ -52,6 +53,24 @@ public sealed class ShipEditLayer
     /// </summary>
     public bool Mirror { get; }
 
+    /// <summary>
+    /// Where the ship's anchors were when the coordinates below were correct.
+    ///
+    /// This is what lets a sculpt survive a slider. Every other parameter is a proportion and scales
+    /// with the ship; these are absolute voxels, so on their own they stay put while the hull moves
+    /// out from under them -- lengthen the ship and the antenna that was on the bow is left hanging
+    /// in the space ahead of it.
+    ///
+    /// Rather than store an anchor with every edit, the layer keeps one snapshot of all eight and
+    /// each edit is read against whichever it is nearest. That assignment is a function of the
+    /// stored position and this snapshot, which only ever move together, so it cannot drift between
+    /// one rebuild and the next.
+    ///
+    /// Null on a layer written before this existed, or written by hand. Those are taken literally,
+    /// which is what they meant when they were written.
+    /// </summary>
+    public ShipAnchors? Reference { get; }
+
     /// <summary>The edits, keyed by voxel. A null material means the voxel is cleared.</summary>
     public IReadOnlyDictionary<(int X, int Y, int Z), VoxelMaterial?> Edits => _edits;
 
@@ -61,14 +80,36 @@ public sealed class ShipEditLayer
 
     /// <summary>This layer with a batch of edits laid over it, later ones winning. One copy for the
     /// whole batch: a brush stroke is a batch.</summary>
-    public ShipEditLayer With(IEnumerable<ShipEdit> edits)
-    {
-        var combined = new List<ShipEdit>(_edits.Count);
-        foreach (var ((x, y, z), material) in _edits)
-            combined.Add(new ShipEdit(x, y, z, material));
-        combined.AddRange(edits);
+    public ShipEditLayer With(IEnumerable<ShipEdit> edits) =>
+        new(Existing().Concat(edits), Mirror, Reference);
 
-        return new ShipEditLayer(combined, Mirror);
+    private IEnumerable<ShipEdit> Existing()
+    {
+        foreach (var ((x, y, z), material) in _edits)
+            yield return new ShipEdit(x, y, z, material);
+    }
+
+    /// <summary>
+    /// The same sculpt, written against where the anchors are now.
+    ///
+    /// Called before a new stroke is added, and that is what keeps the scheme honest: the stored
+    /// coordinates are only correct as of one snapshot, so a stroke made after the ship changed
+    /// would otherwise be recorded against the old one and shifted a second time. Baking the shift
+    /// in and moving the snapshot forward makes every edit, old and new, true at the same instant.
+    /// </summary>
+    public ShipEditLayer Rebased(ShipAnchors current)
+    {
+        if (Reference is null) return new ShipEditLayer(Existing(), Mirror, current);
+        if (Reference == current) return this;
+
+        var moved = new List<ShipEdit>(_edits.Count);
+        foreach (var ((x, y, z), material) in _edits)
+        {
+            var (dx, dy, dz) = Shift(current, x, y, z);
+            moved.Add(new ShipEdit(x + dx, y + dy, z + dz, material));
+        }
+
+        return new ShipEditLayer(moved, Mirror, current);
     }
 
     /// <summary>This layer with one more edit. Copies the whole map, so it is for the occasional
@@ -88,27 +129,80 @@ public sealed class ShipEditLayer
         foreach (var ((x, y, z), material) in kept)
             edits.Add(new ShipEdit(x, y, z, material));
 
-        return new ShipEditLayer(edits, Mirror);
+        return new ShipEditLayer(edits, Mirror, Reference);
     }
 
     /// <summary>This layer mirrored, or not. Nothing else changes: the edits already recorded are
     /// the same voxels either way, they simply stop or start being echoed across the centreline.</summary>
-    public ShipEditLayer WithMirror(bool mirror)
+    public ShipEditLayer WithMirror(bool mirror) =>
+        mirror == Mirror ? this : new ShipEditLayer(Existing(), mirror, Reference);
+
+    /// <summary>
+    /// How far a stored position has to move to keep up with the ship: the displacement of the
+    /// anchor it is nearest to.
+    ///
+    /// One anchor and not a blend of several, because a detail belongs to a part. An aerial on the
+    /// bridge should follow the bridge aft when the tower slider moves it, not travel a weighted
+    /// fraction of the way there and end up on the hull between the two.
+    /// </summary>
+    private (int X, int Y, int Z) Shift(ShipAnchors current, int x, int y, int z)
     {
-        if (mirror == Mirror) return this;
+        if (Reference is null) return (0, 0, 0);
 
-        var edits = new List<ShipEdit>(_edits.Count);
+        var index = Reference.NearestIndex(x, y, z);
+        var from = Reference[index];
+        var to = current[index];
+
+        return (to.X - from.X, to.Y - from.Y, to.Z - from.Z);
+    }
+
+    /// <summary>Every edit at the position it currently occupies, the anchor shift applied.</summary>
+    public IEnumerable<(int X, int Y, int Z, VoxelMaterial? Material)> Positioned(ShipAnchors? current)
+    {
         foreach (var ((x, y, z), material) in _edits)
-            edits.Add(new ShipEdit(x, y, z, material));
+        {
+            if (current is null || Reference is null)
+            {
+                yield return (x, y, z, material);
+                continue;
+            }
 
-        return new ShipEditLayer(edits, mirror);
+            var (dx, dy, dz) = Shift(current, x, y, z);
+            yield return (x + dx, y + dy, z + dz, material);
+        }
+    }
+
+    /// <summary>
+    /// Placed voxels the hull has since grown over: every neighbour filled, so they sit inside the
+    /// ship where nothing can see them.
+    ///
+    /// The one kind of leftover that can be named without guessing at intent. A detail left hanging
+    /// clear of the hull might be a mistake and might be a mast -- the layer exists partly so that a
+    /// mast is possible -- but a voxel nobody can look at is neither: you cannot draw a detail you
+    /// cannot see, so it is always the residue of a hull that has moved.
+    /// </summary>
+    public IReadOnlyList<(int X, int Y, int Z)> Buried(VoxelGrid sculpted, ShipAnchors? current)
+    {
+        var buried = new List<(int, int, int)>();
+
+        foreach (var (x, y, z, material) in Positioned(current))
+        {
+            if (material is null) continue;
+
+            if (sculpted.IsFilled(x + 1, y, z) && sculpted.IsFilled(x - 1, y, z) &&
+                sculpted.IsFilled(x, y + 1, z) && sculpted.IsFilled(x, y - 1, z) &&
+                sculpted.IsFilled(x, y, z + 1) && sculpted.IsFilled(x, y, z - 1))
+                buried.Add((x, y, z));
+        }
+
+        return buried;
     }
 
     /// <summary>Writes the layer into a grown grid. Nothing is validated: a voxel placed in mid-air
     /// stays in mid-air, which is the point of the layer existing after the fragment sweep.</summary>
-    public void ApplyTo(VoxelGrid grid)
+    public void ApplyTo(VoxelGrid grid, ShipAnchors? current = null)
     {
-        foreach (var ((x, y, z), material) in _edits)
+        foreach (var (x, y, z, material) in Positioned(current))
         {
             if (material is null)
             {

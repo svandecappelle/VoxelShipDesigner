@@ -471,7 +471,46 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (stroke.Count == 0) return;
 
         RecordForUndo();
-        _parameters.Edits = (_parameters.Edits ?? ShipEditLayer.Empty).With(stroke);
+
+        // Rebased first, always. The stroke was aimed at the ship as it stands now, so it has to be
+        // recorded against the anchors as they stand now -- and everything already in the layer has
+        // to be brought forward to the same instant, or the old edits would be shifted a second time
+        // while the new ones were not shifted at all.
+        var layer = _parameters.Edits ?? ShipEditLayer.Empty;
+        if (_grownAnchors is { } anchors) layer = layer.Rebased(anchors);
+
+        _parameters.Edits = layer.With(stroke);
+        OnPropertyChanged(nameof(SculptCount));
+        RebuildSculpt();
+    }
+
+    /// <summary>
+    /// Voxels the hull has grown over since they were drawn, which the brush marks in red while it
+    /// is live and this can throw away.
+    ///
+    /// Counted after each build rather than on demand, because the HUD shows the number and a
+    /// property the view reads has to already know the answer.
+    /// </summary>
+    public int BuriedCount => _buried.Count;
+
+    private IReadOnlyList<(int X, int Y, int Z)> _buried = Array.Empty<(int, int, int)>();
+
+    /// <summary>The buried voxels, in ship coordinates, for the overlay to mark.</summary>
+    public IReadOnlyList<(int X, int Y, int Z)> Buried => _buried;
+
+    private void CleanSculpt()
+    {
+        if (_buried.Count == 0 || _parameters.Edits is not { } layer) return;
+
+        RecordForUndo();
+
+        // Undone by position rather than by rebasing first: Buried already reports where the voxels
+        // are now, and Without keys on the stored coordinate. Rebasing makes the two the same thing.
+        if (_grownAnchors is { } anchors) layer = layer.Rebased(anchors);
+
+        var count = _buried.Count;
+        _parameters.Edits = layer.Without(_buried);
+        StatusText = $"{count} retouche(s) enfouie(s) retirée(s). Ctrl+Z les rend.";
         OnPropertyChanged(nameof(SculptCount));
         RebuildSculpt();
     }
@@ -631,6 +670,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ICommand UndoCommand { get; }
     public ICommand RedoCommand { get; }
     public ICommand ClearSculptCommand { get; }
+    public ICommand CleanSculptCommand { get; }
 
     public MainViewModel()
     {
@@ -654,6 +694,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         UndoCommand = new RelayCommand(_ => Undo(), _ => CanUndo);
         RedoCommand = new RelayCommand(_ => Redo(), _ => CanRedo);
         ClearSculptCommand = new RelayCommand(_ => ClearSculpt(), _ => SculptCount > 0);
+        CleanSculptCommand = new RelayCommand(_ => CleanSculpt(), _ => BuriedCount > 0);
         SaveDesignCommand = new RelayCommand(_ => SaveDesign());
         OpenDesignCommand = new RelayCommand(_ => OpenDesign());
 
@@ -1028,6 +1069,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
                     _grownHull = built.Hull;
                     _grownAnchors = built.Anchors;
                     _sculptedHull = built.Sculpted;
+                    _buried = built.Buried;
+                    OnPropertyChanged(nameof(BuriedCount));
+                    OnPropertyChanged(nameof(Buried));
 
                     // Assigned in the same block as the visual, never separately: markers describing
                     // a different ship from the one on screen would be worse than no markers.
@@ -1055,7 +1099,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private sealed record Built(
         SharpGLTF.Schema2.ModelRoot Model, Model3D Visual, string Designation, string MassClass, int Triangles,
-        ShipAnchors Anchors, VoxelGrid Hull, VoxelGrid Sculpted);
+        ShipAnchors Anchors, VoxelGrid Hull, VoxelGrid Sculpted,
+        IReadOnlyList<(int X, int Y, int Z)> Buried);
 
     /// <summary>
     /// Everything that can be done off the UI thread. The visual comes back frozen, which is what
@@ -1078,7 +1123,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         else
             hull = ProceduralShipBuilder.GrowHull(p, out anchors);
 
-        var sculpted = ProceduralShipBuilder.Sculpted(p, hull);
+        var sculpted = ProceduralShipBuilder.Sculpted(p, hull, anchors);
         var model = ProceduralShipBuilder.Build(p, sculpted);
         return new Built(
             model,
@@ -1086,7 +1131,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             ProceduralShipBuilder.Designation(p),
             ProceduralShipBuilder.MassClass(p),
             ProceduralShipBuilder.CountTriangles(model),
-            anchors, hull, sculpted);
+            anchors, hull, sculpted,
+            p.Edits?.Buried(sculpted, anchors) ?? Array.Empty<(int, int, int)>());
     }
 
     /// <summary>
