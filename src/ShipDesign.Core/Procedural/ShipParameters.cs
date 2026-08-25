@@ -272,6 +272,21 @@ public sealed class ShipParameters
     public float CockpitBoom { get; set; } = 1f;
 
     /// <summary>
+    /// Where a <see cref="CockpitStyle.SidePod"/> boom leaves the hull, 0 at the bow and 1 at the
+    /// stern. Ignored by the other styles.
+    ///
+    /// Only the side pod, and that is the distinction rather than an omission. A canopy is cut into
+    /// the nose because that is where a canopy goes -- there is nothing to decide. A pod on an arm
+    /// is a structure bolted to a flank, and where along the flank is the whole difference between a
+    /// bridge set well forward and one carried amidships, which on a round hull is most of what says
+    /// which ship it is.
+    ///
+    /// The default is the station it was fixed at before this was a setting, so no existing design
+    /// moves.
+    /// </summary>
+    public float CockpitPosition { get; set; } = 0.36f;
+
+    /// <summary>
     /// How thickly the whole exposed surface is built over with plates, conduits, recessed panels
     /// and lit ports. 0 leaves it alone.
     ///

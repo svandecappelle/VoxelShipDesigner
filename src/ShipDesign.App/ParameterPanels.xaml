@@ -406,8 +406,17 @@
                 <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding CockpitBoom, StringFormat='{}{0:0.0}×'}" />
             </Grid>
             <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.2" Maximum="4" Value="{Binding CockpitBoom}"
+                    Margin="0,0,0,10"
                     Visibility="{Binding IsSidePod, Converter={StaticResource BooleanToVisibilityConverter}}"
                     ToolTip="De combien la nacelle latérale déborde du flanc, indépendamment de la taille de la cabine au bout." />
+
+            <Grid Margin="0,0,0,4" Visibility="{Binding IsSidePod, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="Station du bras" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right" Text="{Binding CockpitPosition, StringFormat='{}{0:P0}'}" />
+            </Grid>
+            <Slider Style="{StaticResource ThemedSliderStyle}" Minimum="0.08" Maximum="0.9" Value="{Binding CockpitPosition}"
+                    Visibility="{Binding IsSidePod, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    ToolTip="Où le bras quitte la coque, 0 à la proue et 1 à la poupe. Sur une coque ronde la station est le dessin : la même nacelle au tiers et à la moitié donne deux vaisseaux différents." />
         </StackPanel>
     </DataTemplate>
 

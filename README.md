@@ -98,6 +98,20 @@ proue le contour cesse de se rétrécir, ce qui porte les deux mandibules vers l
 parallèles au lieu de les effiler en pointe ; en arrière de la station de poupe il cesse aussi, ce
 qui équarrit le tableau que le banc de tuyères doit traverser.
 
+Ce qui manquait encore, c'était la **fente**. Elle s'ouvrait comme une fraction du contour, de 0,76
+à la proue jusqu'à zéro à son extrémité : une fraction qui se referme pendant que le contour ne le
+fait pas dessine un V, et chaque mandibule sortait en cône terminé en pointe. Elle est maintenant
+tenue à **largeur absolue constante** sur la plus grande partie de sa longueur puis refermée par un
+quart de cercle — deux bras à bords parallèles, à bouts francs, autour d'un chenal à fond rond. Le
+jeu vaut environ deux fois la largeur d'un bras, la proportion que donne la référence.
+
+![Faucon : mâchoires et plan](docs/images/14-falcon-jaws.png)
+
+Et le bras du cockpit a maintenant une **station**. Il partait d'un tiers, en dur ; sur une coque
+ronde la station *est* le dessin, et le bras s'échappant en avant, cette valeur posait la cabine à
+hauteur des mâchoires. À 47 % le tube quitte le disque à peu près à sa plus grande largeur et la
+cabine arrive le long de la fente, comme sur la référence.
+
 ![Faucon millénaire](docs/images/12-falcon.png)
 
 Restait le dessus, et là encore ce n'était pas un réglage mal choisi : un disque **n'avait qu'un seul

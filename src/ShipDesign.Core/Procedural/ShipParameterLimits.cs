@@ -59,6 +59,7 @@ public static class ShipParameterLimits
 
         [nameof(ShipParameters.CockpitSize)] = new(0.15, 4),
         [nameof(ShipParameters.CockpitBoom)] = new(0.2, 4),
+        [nameof(ShipParameters.CockpitPosition)] = new(0.08, 0.9),
 
         [nameof(ShipParameters.DiscTerracing)] = new(0, 1),
         [nameof(ShipParameters.DiscRim)] = new(0, 1.5),

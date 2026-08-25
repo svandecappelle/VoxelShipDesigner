@@ -126,8 +126,13 @@ public static class HullShapeProfile
             // outline stops narrowing, which is what carries the two prongs forward with parallel
             // outer edges instead of tapering them to a point; behind the stern station it stops
             // too, which squares off the transom the engine bank has to span.
+            // Ahead of the bow station the outline stops following the circle and runs almost
+            // straight: these are the mandibles, and what makes them read as jaws rather than as a
+            // pointed bow is that their outer edges are very nearly parallel. They were closing by
+            // a fifth over their length, which is a taper you see -- the arms converged and the
+            // ship read as an arrowhead with a notch in it.
             HullShape.SlottedDisc => Circle(Math.Clamp(u, BowStation, SternStation))
-                                    * (u < BowStation ? 0.80f + 0.20f * (u / BowStation) : 1f),
+                                    * (u < BowStation ? 0.92f + 0.08f * (u / BowStation) : 1f),
 
             HullShape.Slab => u < 0.1f
                 ? 0.55f + 0.45f * (u / 0.1f)
@@ -272,12 +277,42 @@ public static class HullShapeProfile
             // merge rather than two separate hulls.
             HullShape.Fork => u < 0.5f ? (0.5f - u) / 0.5f * 0.72f : 0f,
 
-            // Open at the bow and closed by the station where the disc proper begins, so the prongs
-            // are the front of one hull rather than two hulls that happen to touch.
-            HullShape.SlottedDisc => u < SlotEnd ? (SlotEnd - u) / SlotEnd * 0.76f : 0f,
+            HullShape.SlottedDisc => SlotFraction(u),
 
             _ => 0f,
         };
+    }
+
+    /// <summary>
+    /// The slot between the mandibles, as a fraction of the outer half-width at <paramref name="u"/>.
+    ///
+    /// Constant in *absolute* terms over most of its length and then closed with a quarter circle.
+    /// That is what makes the two arms parallel-sided with a rounded bottom between them, and it is
+    /// the whole difference between jaws and a notch.
+    ///
+    /// The first version ramped the fraction linearly, from 0.76 at the bow to nothing at the slot's
+    /// end. A fraction that closes while the outline does not is a V: each arm came out as a cone
+    /// tapering to a point, when the ship this planform exists for carries two blunt parallel jaws
+    /// around a channel that runs a third of the way into the hull.
+    /// </summary>
+    private static float SlotFraction(float u)
+    {
+        if (u >= SlotEnd) return 0f;
+
+        // Both as fractions of the hull's maximum half-width. The gap comes out about twice the
+        // width of one arm, which is the proportion the reference reads at.
+        const float slotHalf = 0.34f;
+        const float parallelTo = 0.20f;
+
+        var inner = u <= parallelTo
+            ? slotHalf
+            : slotHalf * MathF.Sqrt(MathF.Max(0f, 1f - Sq((u - parallelTo) / (SlotEnd - parallelTo))));
+
+        // Taper is not read by this planform's outline, so any value does; passing the middle of
+        // the range says so more clearly than passing zero.
+        var outer = WidthAt(HullShape.SlottedDisc, u, 0.5f);
+
+        return outer <= 1e-4f ? 0f : Math.Clamp(inner / outer, 0f, 1f);
     }
 
     /// <summary>

@@ -851,7 +851,12 @@ public static class VoxelShipGrower
         var engine = new ShipAnchor(
             primary.XOffset + env.SpineOffset(tailZ), env.CentreY, Math.Min(len - 1, tailZ + clear));
 
-        var cockpitZ = env.SliceAt(preset.NoseFraction * 1.15f);
+        // The canopy sits on the nose and the side pod wherever it was put, so the marker has to
+        // ask which one it is describing -- a pin on the nose of a ship whose bridge is out on an
+        // arm amidships points at nothing at all.
+        var cockpitZ = p.CockpitStyle == CockpitStyle.SidePod
+            ? env.SliceAt(Math.Clamp(p.CockpitPosition, 0.08f, 0.9f))
+            : env.SliceAt(preset.NoseFraction * 1.15f);
         var cockpitX = primary.XOffset + env.SpineOffset(cockpitZ);
         var cockpit = new ShipAnchor(cockpitX, Deck(cockpitX, cockpitZ) + clear, cockpitZ);
 
@@ -2599,8 +2604,10 @@ public static class VoxelShipGrower
         var detail = DetailUnit(len);
         var env = hull.Envelope;
 
-        // Forward of the middle, where a bridge with anything to look at goes.
-        var centreZ = env.SliceAt(0.36f);
+        // Where the arm leaves the hull. Forward of the middle by default, which is where a bridge
+        // with anything to look at goes, and a setting because on a round hull the station is the
+        // design: the same pod at a third and at a half reads as two different ships.
+        var centreZ = env.SliceAt(Math.Clamp(p.CockpitPosition, 0.08f, 0.9f));
         if (centreZ < 0 || centreZ >= len) return;
 
         var halfWidth = Math.Max(1, HalfWidthOf(hull, centreZ));

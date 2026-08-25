@@ -369,6 +369,12 @@ public sealed record ShipSilhouette(string Universe, string Name, string Summary
                 p.CockpitBoom = 1.5f;
                 p.CockpitSize = 0.8f;
 
+                // Amidships rather than well forward. The arm rakes forward as it goes out, so a
+                // root at the default third put the cabin off the mandible's shoulder, level with
+                // the jaws; on the reference the tube leaves the disc at about its widest point and
+                // the cabin ends up alongside the slot, not ahead of it.
+                p.CockpitPosition = 0.47f;
+
                 p.Superstructure = false;
                 p.DorsalSpine = false;
                 p.Nacelles = false;

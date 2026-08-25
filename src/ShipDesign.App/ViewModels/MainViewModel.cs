@@ -305,6 +305,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
     public float CockpitSize { get => _parameters.CockpitSize; set { _parameters.CockpitSize = value; OnPropertyChanged(); Rebuild(); } }
     public float CockpitBoom { get => _parameters.CockpitBoom; set { _parameters.CockpitBoom = value; OnPropertyChanged(); Rebuild(); } }
+    public float CockpitPosition { get => _parameters.CockpitPosition; set { _parameters.CockpitPosition = value; OnPropertyChanged(); Rebuild(); } }
     public float DiscTerracing { get => _parameters.DiscTerracing; set { _parameters.DiscTerracing = value; OnPropertyChanged(); Rebuild(); } }
     public float DiscRim { get => _parameters.DiscRim; set { _parameters.DiscRim = value; OnPropertyChanged(); Rebuild(); } }
     public float DiscHub { get => _parameters.DiscHub; set { _parameters.DiscHub = value; OnPropertyChanged(); Rebuild(); } }
