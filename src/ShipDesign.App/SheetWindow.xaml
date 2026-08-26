@@ -44,7 +44,12 @@
                     </RadialGradientBrush>
                 </Grid.Background>
 
-                <h:HelixViewport3D x:Name="HeroViewport" Background="Transparent"
+                <!-- Up along +Y here and on the four elevations below, against Helix's own +Z
+                     default. These views are placed in code and are meant to stay where they were
+                     put, but they still answer the mouse, and a drag on a viewport that disagrees
+                     with the model rolls the ship instead of turning it. The glow pass is exempt:
+                     it is not hit-testable and copies the hero camera. -->
+                <h:HelixViewport3D x:Name="HeroViewport" Background="Transparent" ModelUpDirection="0,1,0"
                                    ShowCoordinateSystem="False" ShowViewCube="False" IsHeadLightEnabled="False" />
                 <h:HelixViewport3D x:Name="HeroGlowViewport" Background="Transparent" IsHitTestVisible="False"
                                    ShowCoordinateSystem="False" ShowViewCube="False" IsHeadLightEnabled="False">
@@ -65,28 +70,32 @@
 
                 <StackPanel Grid.Column="0" Margin="0,0,10,0">
                     <h:HelixViewport3D x:Name="FrontViewport" Height="165" Background="Transparent"
-                                       ShowCoordinateSystem="False" ShowViewCube="False" IsHeadLightEnabled="False" />
+                                       ModelUpDirection="0,1,0" ShowCoordinateSystem="False"
+                                       ShowViewCube="False" IsHeadLightEnabled="False" />
                     <TextBlock Text="AVANT" HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="10"
                                Foreground="{StaticResource TextDimBrush}" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Margin="0,0,10,0">
                     <h:HelixViewport3D x:Name="SideViewport" Height="165" Background="Transparent"
-                                       ShowCoordinateSystem="False" ShowViewCube="False" IsHeadLightEnabled="False" />
+                                       ModelUpDirection="0,1,0" ShowCoordinateSystem="False"
+                                       ShowViewCube="False" IsHeadLightEnabled="False" />
                     <TextBlock Text="PROFIL" HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="10"
                                Foreground="{StaticResource TextDimBrush}" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Margin="0,0,10,0">
                     <h:HelixViewport3D x:Name="TopViewport" Height="165" Background="Transparent"
-                                       ShowCoordinateSystem="False" ShowViewCube="False" IsHeadLightEnabled="False" />
+                                       ModelUpDirection="0,1,0" ShowCoordinateSystem="False"
+                                       ShowViewCube="False" IsHeadLightEnabled="False" />
                     <TextBlock Text="DESSUS" HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="10"
                                Foreground="{StaticResource TextDimBrush}" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="3" Margin="0,0,10,0">
                     <h:HelixViewport3D x:Name="BackViewport" Height="165" Background="Transparent"
-                                       ShowCoordinateSystem="False" ShowViewCube="False" IsHeadLightEnabled="False" />
+                                       ModelUpDirection="0,1,0" ShowCoordinateSystem="False"
+                                       ShowViewCube="False" IsHeadLightEnabled="False" />
                     <TextBlock Text="ARRIÈRE" HorizontalAlignment="Center" Margin="0,6,0,0" FontSize="10"
                                Foreground="{StaticResource TextDimBrush}" />
                 </StackPanel>

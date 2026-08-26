@@ -514,11 +514,33 @@ La barre en haut de la vue donne le cadrage et les angles :
 déplacer. L'orbite tourne autour du vaisseau et non de l'origine du monde — sur un destroyer
 impérial, celle-ci tombe à peu près sur la proue.
 
+Le glissement fait tourner le vaisseau **à plat, sur sa verticale**, comme un plateau tournant.
+Helix suppose de lui-même que le haut du monde est +Z ; tout est bâti ici +Y vers le haut, et laissé
+tel quel un glissement horizontal faisait rouler le vaisseau autour de son axe proue-poupe et
+couchait l'horizon, sans qu'aucun autre glissement ne le redresse. Les vues studio et planche
+partagent la correction.
+
+Le cube de navigation, en bas à droite, est lettré pour un vaisseau et non pour une pièce :
+**AV** et **AR** pour l'avant et l'arrière, **BB** et **TB** pour bâbord et tribord, **HT** et
+**BS** pour le dessus et le dessous. Sa face « avant » d'origine regardait le long de +Z,
+c'est-à-dire la poupe : elle proposait l'arrière à qui cliquait sur l'avant. Deux caractères par
+face, parce que Helix dessine l'étiquette à taille fixe sur une face de 25 unités et que tout ce
+qui dépasse déborde — « Poupe » mesure 53 et s'affiche « oupi ».
+
+La grille, enfin, est redevenue un sol. Son orientation par défaut la posait dans le plan XY,
+c'est-à-dire debout : un mur qui traversait le vaisseau au lieu d'un pont sous lui, et rien à quoi
+rapporter la rotation de la vue.
+
 ## Rendu studio
 
 Une seconde fenêtre reconstruit sa propre géométrie depuis la grille de voxels, pour cuire ce que
 la vue principale ne peut pas montrer : **occlusion ambiante** par voxel, **ombres portées** par
 lancer de rayon, et un **halo composité** en passe séparée.
+
+La vue tourne d'elle-même, et la main reste prioritaire : la rotation automatique relit où se trouve
+la caméra avant d'avancer d'un cran, donc un glissement, un zoom ou une prise de hauteur sont gardés
+et la rotation repart de là. Auparavant elle recalculait sa position toutes les trente millisecondes
+et effaçait le geste en cours.
 
 ![Rendu studio](docs/images/04-studio.png)
 

@@ -187,8 +187,32 @@ namespace ShipDesign.App
             return count;
         }
 
+        /// <summary>
+        /// One tick of the spin.
+        ///
+        /// The orbit is read back off the camera before it is advanced, rather than accumulated in
+        /// <see cref="_angle"/> alone. The camera moves from two places -- this timer and the user's
+        /// own dragging -- and a position recomputed from private state would throw the drag away
+        /// thirty times a second, so the view would spring back to the orbit under the hand holding
+        /// it. Reading first means a drag simply moves where the next tick carries on from.
+        /// </summary>
         private void Step()
         {
+            if (MainViewport.Camera is PerspectiveCamera camera)
+            {
+                var offset = camera.Position - _target;
+                var radius = Math.Sqrt(offset.X * offset.X + offset.Z * offset.Z);
+
+                // Ignored at the pole: the angle is undefined directly above the ship, and taking it
+                // anyway would fling the camera to whatever Atan2 makes of two near-zero numbers.
+                if (radius > 0.01)
+                {
+                    _radius = radius;
+                    _height = offset.Y;
+                    _angle = Math.Atan2(offset.Z, offset.X);
+                }
+            }
+
             _angle += 0.005;
             SyncCamera();
         }

@@ -307,22 +307,49 @@
                     </Border.Background>
                 </Border>
 
-                <!-- ZoomAroundMouseDownPoint is off by default, which means the wheel pulls toward the
-                     middle of the view: to look at a nacelle you zoom, then pan, then zoom again.
-                     Zooming toward the pointer is what makes a model viewer navigable, and it is
-                     the one default here that is plainly wrong for this application.
+                <!-- ModelUpDirection is which way Helix believes up to be, and it defaults to +Z.
+                     Nothing here is built that way: the camera stands along +Y, the grid lies in XZ
+                     and the ship's height is its Y. Left at the default a horizontal drag turns the
+                     scene about +Z, the bow-to-stern axis, so the ship rolls and the horizon tips
+                     over instead of the ship turning on the spot, and no further dragging brings
+                     it back level. Naming the real up is what makes a drag the turntable the
+                     framing buttons, the orbit and the whole view already take it to be.
+
+                     ZoomAroundMouseDownPoint is off by default too, which means the wheel pulls
+                     toward the middle of the view: to look at a nacelle you zoom, then pan, then
+                     zoom again. Zooming toward the pointer is what makes a model viewer navigable.
 
                      Rotation is deliberately left on the camera target rather than the pointer.
                      This is a turntable for looking at a whole ship, and a fixed pivot is what keeps
-                     the ship centred while it turns. -->
+                     the ship centred while it turns.
+
+                     The navigation cube is lettered F/B/L/R/U/D for a room rather than a ship, and
+                     its "front" is the face on +Z, which on this hull is the stern: left alone it
+                     offers the poupe to anyone reaching for the proue. The faces are relettered for
+                     a ship instead, in the abbreviations a French crew would use. Two characters,
+                     because Helix draws the label at a fixed size into a face 25 units across and
+                     anything longer runs off the edges — "Poupe" measures 53 and is rendered as
+                     "oupi". -->
                 <h:HelixViewport3D x:Name="Viewport" Background="Transparent" ShowCoordinateSystem="False"
-                                   ZoomAroundMouseDownPoint="True">
+                                   ModelUpDirection="0,1,0" ZoomAroundMouseDownPoint="True"
+                                   ViewCubeFrontText="AR" ViewCubeBackText="AV"
+                                   ViewCubeLeftText="TB" ViewCubeRightText="BB"
+                                   ViewCubeTopText="HT" ViewCubeBottomText="BS">
                     <h:HelixViewport3D.DefaultCamera>
                         <PerspectiveCamera Position="18,12,22" LookDirection="-18,-12,-22" UpDirection="0,1,0" />
                     </h:HelixViewport3D.DefaultCamera>
                     <h:SunLight />
+                    <!-- Normal defaults to +Z, which in a +Y-up scene stands the floor up on its
+                         edge: the grid was a wall running through the ship rather than a deck under
+                         it, and a wall is no help at all in reading which way the view has turned.
+                         Length runs bow to stern, width across the beam.
+
+                         Thicker than the wall was, because a deck is seen at a grazing angle and
+                         not face-on: the lines the wall drew at 0.02 all but vanished once they
+                         were lying down. -->
                     <h:GridLinesVisual3D Width="20" Length="20" MinorDistance="2" MajorDistance="2"
-                                          Thickness="0.02" Fill="#2A5570" />
+                                          Normal="0,1,0" LengthDirection="0,0,1"
+                                          Thickness="0.05" Fill="#2A5570" />
                     <ModelVisual3D Content="{Binding ShipModel}" />
                 </h:HelixViewport3D>
 
@@ -695,8 +722,9 @@
                 <!-- Framing controls, top-centre. Until now the only way to recover a sane view was
                      to change a parameter and let the automatic re-frame fire, which is not a
                      control so much as a side effect — and it is deliberately suppressed while an
-                     anchored panel is open. The six angles use the ship's own vocabulary rather
-                     than the navigation cube's F/B/L/R/U/D, which say nothing about a hull. -->
+                     anchored panel is open. The six angles use the ship's own vocabulary, and so
+                     now does the navigation cube beside them: F/B/L/R/U/D said nothing about a
+                     hull, and its "front" face was in fact the stern. -->
                 <Border Style="{StaticResource HudPanelStyle}" Padding="6,5"
                         HorizontalAlignment="Center" VerticalAlignment="Top" Margin="16">
                     <StackPanel Orientation="Horizontal">

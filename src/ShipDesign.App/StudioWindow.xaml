@@ -69,9 +69,13 @@
                 </RadialGradientBrush>
             </Grid.Background>
 
+            <!-- Up is named for the same reason as in the main window: Helix takes up to be +Z
+                 unless told otherwise, and a drag against that turns the ship about its own keel
+                 rather than about its mast. The glow passes below need no such setting: they take
+                 no input and copy this camera every frame. -->
             <h:HelixViewport3D x:Name="MainViewport" Background="Transparent"
                                ShowCoordinateSystem="False" ShowViewCube="False"
-                               IsHeadLightEnabled="False" />
+                               IsHeadLightEnabled="False" ModelUpDirection="0,1,0" />
 
             <!-- Glow pass. A second viewport holding only the emissive faces, blurred and laid over
                  the first. WPF has no post-processing and no additive blending, but a blurred copy
