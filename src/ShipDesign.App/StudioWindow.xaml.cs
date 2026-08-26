@@ -2,6 +2,7 @@
 using System.IO;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Threading.Tasks;
@@ -36,6 +37,19 @@ namespace ShipDesign.App
         // have to grow the ship a second time.
         private VoxelScene? _scene;
         private VoxelTint? _tint;
+
+        // The three-point rig, kept from the build so a slider can re-aim it in place. Rebuilding
+        // the scene to move a lamp would mean baking occlusion and shadows again, seconds of work
+        // for something that has to answer while the handle is still being dragged.
+        private DirectionalLight? _keyLight;
+        private DirectionalLight? _fillLight;
+        private DirectionalLight? _rimLight;
+        private AmbientLight? _ambientLight;
+
+        // Read from the tracer's worker thread between passes, which is why it is a float and not a
+        // double: a float is written atomically, so the worst a badly timed slider can do is develop
+        // one pass at the old exposure.
+        private volatile float _exposure = BaseExposure;
 
         private CancellationTokenSource? _trace;
         private WriteableBitmap? _traced;
@@ -85,6 +99,15 @@ namespace ShipDesign.App
 
             _spinTimer.Tick += (_, _) => Step();
             _spinTimer.Start();
+
+            // Wired here for the same reason as the switches above: the markup carries the starting
+            // value, and a handler attached in markup would fire during InitializeComponent, before
+            // Render has built a rig to aim.
+            LightToggle.Checked += (_, _) => LightPanel.Visibility = Visibility.Visible;
+            LightToggle.Unchecked += (_, _) => LightPanel.Visibility = Visibility.Collapsed;
+
+            foreach (var slider in new[] { AzimuthSlider, ElevationSlider, IntensitySlider, BrightnessSlider })
+                slider.ValueChanged += (_, _) => OnLightChanged(slider);
         }
 
         private void OnFrame(object? sender, EventArgs e) => MirrorCamera();
@@ -124,7 +147,7 @@ namespace ShipDesign.App
 
             var lit = new Model3DGroup();
             lit.Children.Add(result.Solid);
-            AddStudioLights(lit, centre, extent);
+            AddStudioLights(lit);
             MainViewport.Children.Clear();
             MainViewport.Children.Add(new ModelVisual3D { Content = lit });
 
@@ -147,26 +170,117 @@ namespace ShipDesign.App
                 viewport.Children.Add(new ModelVisual3D { Content = emissive });
         }
 
-        /// <summary>
-        /// A three-point rig: a warm key from the upper front-left, a cool fill opposite it to keep
-        /// the shadow side readable, and a rim from behind to separate the hull from the backdrop.
-        /// The ambient term is deliberately low -- ambient light is what washes baked occlusion out.
-        /// </summary>
-        private static void AddStudioLights(Model3DGroup group, Point3D centre, double extent)
+        // ---- The rig ------------------------------------------------------------------------
+
+        // A warm key, a cool fill opposite it to keep the shadow side readable, and a rim from
+        // behind to separate the hull from the backdrop. The ambient term is deliberately low:
+        // ambient light is what washes baked occlusion out.
+        private static readonly Color KeyColour = Color.FromRgb(255, 244, 224);
+        private static readonly Color FillColour = Color.FromRgb(74, 104, 140);
+        private static readonly Color RimColour = Color.FromRgb(96, 140, 170);
+        private static readonly Color AmbientColour = Color.FromRgb(26, 32, 42);
+
+        // Where the fill and the rim stand relative to the key, in degrees around the ship, and at
+        // what height of their own. Holding the two to the key rather than letting each be aimed
+        // separately is what keeps a rig a rig: turning the light is one handle, and the fill stays
+        // opposite and the rim stays behind wherever that handle is put. These are the angles the
+        // three fixed vectors this window shipped with were already at, read back off them.
+        private const double FillAzimuthOffset = 182;
+        private const double FillElevation = 15.3;
+        private const double RimAzimuthOffset = 224;
+        private const double RimElevation = -33.6;
+
+        // Where the sliders start, and what 1.00x means. The rig above is the one the window has
+        // always used, so these are the values that reproduce it exactly.
+        private const double DefaultAzimuth = 37.4;
+        private const double DefaultElevation = 46.1;
+
+        // The tracer's own defaults, named here because the sliders are multipliers against them.
+        private const float BaseSunIntensity = 3.1f;
+        private const float BaseExposure = 0.34f;
+
+        /// <summary>Builds the rig and hands it to the scene. The lamps are kept as fields; from
+        /// here on they are aimed by <see cref="ApplyLighting"/> and never rebuilt.</summary>
+        private void AddStudioLights(Model3DGroup group)
         {
-            group.Children.Add(new AmbientLight(Color.FromRgb(26, 32, 42)));
+            _ambientLight = new AmbientLight(AmbientColour);
+            _keyLight = new DirectionalLight();
+            _fillLight = new DirectionalLight();
+            _rimLight = new DirectionalLight();
 
-            group.Children.Add(new DirectionalLight(
-                Color.FromRgb(255, 244, 224), new Vector3D(-0.55, -0.72, -0.42)));
+            group.Children.Add(_ambientLight);
+            group.Children.Add(_keyLight);
+            group.Children.Add(_fillLight);
+            group.Children.Add(_rimLight);
 
-            group.Children.Add(new DirectionalLight(
-                Color.FromRgb(74, 104, 140), new Vector3D(0.68, -0.24, 0.55)));
+            ApplyLighting();
+        }
 
-            group.Children.Add(new DirectionalLight(
-                Color.FromRgb(96, 140, 170), new Vector3D(0.12, 0.55, 0.82)));
+        /// <summary>
+        /// Which way a lamp shines, given where it stands: the direction of travel is the opposite
+        /// of the direction it is in. Azimuth runs around the ship from the starboard beam towards
+        /// the stern, elevation up from the waterline.
+        /// </summary>
+        private static Vector3D Travel(double azimuthDegrees, double elevationDegrees)
+        {
+            var azimuth = azimuthDegrees * Math.PI / 180;
+            var elevation = elevationDegrees * Math.PI / 180;
+            var flat = Math.Cos(elevation);
 
-            _ = centre;
-            _ = extent;
+            return -new Vector3D(flat * Math.Cos(azimuth), Math.Sin(elevation), flat * Math.Sin(azimuth));
+        }
+
+        /// <summary>
+        /// Puts the sliders on the lamps. Intensity scales the three directionals and leaves the
+        /// ambient alone, which is what makes it read as contrast; brightness scales everything,
+        /// the ambient included, which is what makes it read as exposure.
+        /// </summary>
+        private void ApplyLighting()
+        {
+            if (_keyLight is null || _fillLight is null || _rimLight is null || _ambientLight is null)
+                return;
+
+            var azimuth = AzimuthSlider.Value;
+            var lamps = IntensitySlider.Value * BrightnessSlider.Value;
+
+            _keyLight.Direction = Travel(azimuth, ElevationSlider.Value);
+            _fillLight.Direction = Travel(azimuth + FillAzimuthOffset, FillElevation);
+            _rimLight.Direction = Travel(azimuth + RimAzimuthOffset, RimElevation);
+
+            _keyLight.Color = Scale(KeyColour, lamps);
+            _fillLight.Color = Scale(FillColour, lamps);
+            _rimLight.Color = Scale(RimColour, lamps);
+            _ambientLight.Color = Scale(AmbientColour, BrightnessSlider.Value);
+
+            _exposure = (float)(BaseExposure * BrightnessSlider.Value);
+        }
+
+        /// <summary>A colour turned up or down, held inside a byte.</summary>
+        private static Color Scale(Color colour, double factor) => Color.FromRgb(
+            Component(colour.R, factor), Component(colour.G, factor), Component(colour.B, factor));
+
+        private static byte Component(byte value, double factor) =>
+            (byte)Math.Clamp(Math.Round(value * factor), 0, 255);
+
+        private void OnLightChanged(Slider source)
+        {
+            ApplyLighting();
+
+            // Brightness alone survives a running render. It is the exposure the accumulated frame
+            // is developed at, applied on the next pass, so every sample already taken still counts.
+            // Moving the light or changing its strength changes what is being integrated: the
+            // samples in hand are of a differently lit ship, and averaging them with the ones to
+            // come would give a picture of neither.
+            if (!ReferenceEquals(source, BrightnessSlider))
+                AbandonTraceOnLight();
+        }
+
+        private void OnResetLight(object sender, RoutedEventArgs e)
+        {
+            AzimuthSlider.Value = DefaultAzimuth;
+            ElevationSlider.Value = DefaultElevation;
+            IntensitySlider.Value = 1;
+            BrightnessSlider.Value = 1;
         }
 
         private static int CountTriangles(Model3DGroup group)
@@ -316,6 +430,14 @@ namespace ShipDesign.App
                 // seconds and keeps cleaning up after that; the user stops it when it is clean
                 // enough, which is the honest way to spend time in a progressive renderer.
                 Samples = 4096,
+
+                // The same rig the rasterised view is lit by. The two renderers agree on nothing
+                // else -- one approximates the light and the other integrates it -- but they have
+                // to agree on where it comes from, or pressing the button would change the subject
+                // as well as the method.
+                SunTravel = ToVector3(Travel(AzimuthSlider.Value, ElevationSlider.Value)),
+                SunIntensity = BaseSunIntensity * (float)IntensitySlider.Value,
+                Exposure = _exposure,
             };
 
             var cts = new CancellationTokenSource();
@@ -338,7 +460,10 @@ namespace ShipDesign.App
                         if (_framePending) return;
                         _framePending = true;
 
-                        var pixels = Tonemap.ToBgra(frame, settings.Exposure);
+                        // _exposure rather than settings.Exposure: the brightness slider writes to
+                        // it while this loop runs, and developing the next pass at the new value is
+                        // what lets the picture be brightened without the render being thrown away.
+                        var pixels = Tonemap.ToBgra(frame, _exposure);
                         var samples = frame.Samples;
                         var elapsed = DateTime.UtcNow - started;
 
@@ -397,6 +522,10 @@ namespace ShipDesign.App
                 new Vector3((float)up.X, (float)up.Y, (float)up.Z),
                 (float)vertical);
         }
+
+        /// <summary>WPF's vector as the tracer's. The two assemblies each have their own, and this
+        /// window is the seam between them.</summary>
+        private static Vector3 ToVector3(Vector3D v) => new((float)v.X, (float)v.Y, (float)v.Z);
 
         private void OnSaveTraced(object sender, RoutedEventArgs e)
         {
@@ -485,12 +614,21 @@ namespace ShipDesign.App
 
         /// <summary>Drops a running trace and takes its image down, because the viewpoint it was
         /// accumulating is about to stop being the one on screen.</summary>
-        private void AbandonTraceOnMove()
+        private void AbandonTraceOnMove() =>
+            AbandonTrace("Rendu physique abandonné : le point de vue a changé.");
+
+        /// <summary>The same, for a rig that has been re-aimed. Worth its own sentence: being told
+        /// the viewpoint changed after touching a light is the kind of small lie that makes a user
+        /// distrust the rest of the status line.</summary>
+        private void AbandonTraceOnLight() =>
+            AbandonTrace("Rendu physique abandonné : la lumière a changé.");
+
+        private void AbandonTrace(string reason)
         {
             if (_trace is null && TracedImage.Visibility != Visibility.Visible) return;
 
             var wasRunning = _trace is not null;
-            StopTrace(wasRunning ? "Rendu physique abandonné : le point de vue a changé." : string.Empty);
+            StopTrace(wasRunning ? reason : string.Empty);
 
             TracedImage.Visibility = Visibility.Collapsed;
             TracedImage.Source = null;

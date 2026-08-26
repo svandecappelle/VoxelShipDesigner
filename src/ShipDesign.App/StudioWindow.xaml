@@ -36,6 +36,13 @@
                                Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
                 </StackPanel>
 
+                <StackPanel Orientation="Horizontal" Margin="20,0,0,0">
+                    <CheckBox x:Name="LightToggle" Style="{StaticResource ToggleSwitchStyle}"
+                              VerticalAlignment="Center" />
+                    <TextBlock Text="Lumière" FontSize="10.5" Margin="8,0,0,0"
+                               Foreground="{StaticResource TextDimBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+
                 <Button x:Name="SheetButton" Content="▤ PLANCHE" Margin="28,0,0,0"
                         Style="{StaticResource SecondaryButtonStyle}" Padding="12,7"
                         Click="OnOpenSheet"
@@ -106,6 +113,66 @@
                  of being smeared to fit. -->
             <Image x:Name="TracedImage" Visibility="Collapsed" Stretch="Uniform"
                    RenderOptions.BitmapScalingMode="HighQuality" IsHitTestVisible="False" />
+
+            <!-- The rig, drawn last so it stays above the traced image: that image covers the whole
+                 viewport once a render starts, and a control you cannot see while the render it
+                 governs is on screen is no control at all.
+
+                 The starting values are the rig this window has always used, written out. Azimut
+                 and hauteur are where the key light stands, in degrees around the ship and up from
+                 the waterline; intensité is the strength of the three lamps together; luminosité is
+                 how brightly the picture is developed, which is the ambient lift in the rasterised
+                 view and the exposure in the traced one.
+
+                 The handlers are attached in code, not here: markup sets the starting value, and a
+                 handler attached in markup would fire during InitializeComponent, before there is a
+                 single lamp to aim. -->
+            <Border x:Name="LightPanel" Visibility="Collapsed" Style="{StaticResource HudPanelStyle}"
+                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="18" Width="292">
+                <StackPanel>
+                    <TextBlock Text="LUMIÈRE" Style="{StaticResource PanelTitleStyle}" Margin="0,0,0,12" />
+
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Azimut" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                   Text="{Binding Value, ElementName=AzimuthSlider, StringFormat='{}{0:0}°'}" />
+                    </Grid>
+                    <Slider x:Name="AzimuthSlider" Style="{StaticResource ThemedSliderStyle}"
+                            Minimum="0" Maximum="360" Value="37.4" Margin="0,0,0,10"
+                            ToolTip="Tourne le trois-points autour du vaisseau. La lampe de remplissage et le contre-jour suivent, à leur écart habituel : c'est le rig entier qui tourne, pas une lampe seule." />
+
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Hauteur" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                   Text="{Binding Value, ElementName=ElevationSlider, StringFormat='{}{0:0}°'}" />
+                    </Grid>
+                    <Slider x:Name="ElevationSlider" Style="{StaticResource ThemedSliderStyle}"
+                            Minimum="-30" Maximum="85" Value="46.1" Margin="0,0,0,10"
+                            ToolTip="Monte ou descend la lampe principale seule. Au-dessus de 60° l'éclairage écrase le relief du pont ; sous zéro il vient d'en dessous, ce qui creuse la coque." />
+
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Intensité" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                   Text="{Binding Value, ElementName=IntensitySlider, StringFormat='{}{0:0.00}×'}" />
+                    </Grid>
+                    <Slider x:Name="IntensitySlider" Style="{StaticResource ThemedSliderStyle}"
+                            Minimum="0" Maximum="2.5" Value="1" Margin="0,0,0,10"
+                            ToolTip="La force des trois lampes, sans toucher à l'ambiante : c'est le contraste entre la face éclairée et la face d'ombre. À zéro il ne reste que l'ambiante et le vaisseau est plat." />
+
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Luminosité" Style="{StaticResource FieldLabelStyle}" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource FieldValueStyle}" HorizontalAlignment="Right"
+                                   Text="{Binding Value, ElementName=BrightnessSlider, StringFormat='{}{0:0.00}×'}" />
+                    </Grid>
+                    <Slider x:Name="BrightnessSlider" Style="{StaticResource ThemedSliderStyle}"
+                            Minimum="0.25" Maximum="2.5" Value="1" Margin="0,0,0,12"
+                            ToolTip="L'exposition de l'image entière, ambiante comprise. C'est le seul des quatre qu'un rendu physique en cours accepte : il est appliqué au développement de l'image, pas au calcul de la lumière, donc les échantillons déjà accumulés restent valables." />
+
+                    <Button Content="RÉTABLIR" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6"
+                            HorizontalAlignment="Left" Click="OnResetLight"
+                            ToolTip="Revient au trois-points d'origine" />
+                </StackPanel>
+            </Border>
         </Grid>
 
         <Border Grid.Row="2" Background="{StaticResource BgPanelBrush}"

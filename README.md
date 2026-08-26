@@ -544,6 +544,23 @@ et effaçait le geste en cours.
 
 ![Rendu studio](docs/images/04-studio.png)
 
+### Régler la lumière
+
+L'interrupteur **Lumière** ouvre le panneau du trois-points. Quatre réglages, et les valeurs de
+départ sont exactement l'éclairage que le studio a toujours produit :
+
+- **Azimut** tourne le rig entier autour du vaisseau. La lampe de remplissage reste opposée à la
+  principale et le contre-jour reste derrière : c'est une poignée, pas trois lampes à replacer.
+- **Hauteur** monte ou descend la lampe principale seule. En dessous de zéro elle éclaire par en
+  dessous, ce qui creuse la coque au lieu de la poser.
+- **Intensité** est la force des trois lampes sans l'ambiante : c'est l'écart entre la face
+  éclairée et la face d'ombre. À zéro il ne reste que l'ambiante et le vaisseau devient plat.
+- **Luminosité** est l'exposition de l'image entière, ambiante comprise.
+
+Les lampes sont gardées et réorientées sur place. Bouger un curseur ne refait pas la géométrie, donc
+l'image suit la poignée pendant qu'on la tire, sans repasser par l'occlusion ambiante ni les ombres
+portées — plusieurs secondes sur un gros vaisseau.
+
 ## Rendu physique
 
 Le bouton **RENDU PHYSIQUE** du studio lance un **lancer de chemins** depuis l'angle affiché. Là où
@@ -552,6 +569,15 @@ d'une surface à l'autre, et hublots et tuyères qui éclairent réellement la t
 d'être seulement lumineux.
 
 ![Rendu physique](docs/images/07-path-traced.png)
+
+Le lancer de chemins part du même trois-points que la vue rasterisée : les deux moteurs ne
+partagent rien d'autre — l'un approche la lumière, l'autre l'intègre — mais ils s'accordent sur d'où
+elle vient, sinon appuyer sur le bouton changerait le sujet en même temps que la méthode.
+
+**Luminosité** est le seul des quatre réglages qu'un rendu en cours accepte. C'est l'exposition au
+développement de l'image, pas un terme du calcul : elle est appliquée à la passe suivante et tous
+les échantillons déjà accumulés restent bons. Les trois autres changent ce qui est intégré, donc le
+rendu est abandonné plutôt que mêlé au précédent.
 
 L'image s'affine tant qu'on la laisse tourner. Elle est utilisable en une ou deux secondes, et le
 grain décroît en 1/√échantillons — chaque division du bruit par deux coûte quatre fois plus de
